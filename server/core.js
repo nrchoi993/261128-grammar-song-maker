@@ -72,7 +72,7 @@ export function sanitizeProgress(current, patch, curriculum, { free = false } = 
   const allowed = new Set(['stage','theme','chat','koreanLyrics','selectedGrammar','englishLyrics','musicStyle','songTitle','finalLyrics','sunoUrl','sheetAnswers']);
   for (const field of Object.keys(patch)) if (!allowed.has(field)) throw new AppError('VALIDATION', '변경할 수 없는 학습 정보가 포함되어 있습니다.');
   const out = {};
-  const limits = { theme:500, koreanLyrics:1000, englishLyrics:2000, musicStyle:500, songTitle:100, finalLyrics:5000, sunoUrl:500 };
+  const limits = { theme:500, koreanLyrics:1000, englishLyrics:2000, musicStyle:1000, songTitle:100, finalLyrics:5000, sunoUrl:500 };
   for (const [field, max] of Object.entries(limits)) if (field in patch) out[field] = textField(patch[field], field, max);
   if (out.sunoUrl && !/^https:\/\/(?:www\.)?suno\.com\/(?:s\/|song\/)[A-Za-z0-9_-]+(?:[/?#][^\s]*)?$/.test(out.sunoUrl)) throw new AppError('VALIDATION', 'Suno 노래 공유 링크(https://suno.com/song/... 또는 /s/...)를 입력해 주세요.');
   if ('chat' in patch) {

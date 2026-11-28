@@ -73,12 +73,12 @@ export const STEP_GUIDES = [
   },
   {
     goal: '1절·2절을 합쳐 부르기 좋게 다듬고, 제목과 스타일을 정해요.',
-    checklist: ['[Verse 1] 아래 한국어, [Verse 2] 아래 영어', '제목 정하기', '스타일: 장르·분위기·빠르기·악기·목소리'],
+    checklist: ['[Verse 1] 아래 한국어, [Verse 2] 아래 영어', '제목 정하기', '스타일 칩: 장르 → 분위기 → 악기 → 보컬 → 빠르기 순서로 고르기'],
     example: {
       title: '최종 가사 · 스타일 예시',
       blocks: [
         { label: '노래 제목', text: '창가의 우리' },
-        { label: 'Styles', text: 'warm indie pop, hopeful, acoustic guitar, medium tempo, soft female vocals' },
+        { label: 'Styles (칩으로 고른 결과)', text: 'indie pop, warm, hopeful, acoustic guitar, piano, bright female vocals, mid tempo, 100 BPM, Korean and English bilingual lyrics' },
         { label: 'Lyrics', text: '[Verse 1]\n쉬는 시간 창가에 모여 앉아\n별것 아닌 얘기에 한참 웃었지\n\n[Verse 2]\nI sing out loud so that you can hear me\nIf I were a star, I would shine for you' },
       ],
       tip: '가사 칸에는 실제로 부를 말과 [Verse] 같은 구조 태그만 적어요.',
@@ -109,6 +109,6 @@ export function previewSample(curriculum, selected) {
     selectedGrammar: ids,
     englishLyrics: english.join('\n'),
     songTitle: '창가의 우리',
-    musicStyle: 'warm indie pop, hopeful, acoustic guitar, medium tempo, soft vocals',
+    musicStyle: 'indie pop, warm, hopeful, acoustic guitar, piano, bright female vocals, mid tempo, 100 BPM, Korean and English bilingual lyrics',
   };
 }

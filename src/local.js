@@ -295,22 +295,28 @@ export function createLocalEngine({storage,now=()=>Date.now(),randomId=defaultId
     }
     if(action==='previewFill'){
       if(!free)fail('FORBIDDEN','교사 미리보기에서만 사용할 수 있습니다.');
+      // “N단계까지 채우기” = 0~N단계의 결과물을 모두 채우고 N단계를 연다. 그 뒤 단계는 비워 둔다.
       const target=Number.isInteger(payload.stage)?Math.max(0,Math.min(LAST_STAGE,payload.stage)):LAST_STAGE;
       const sample=previewSample(grammar,student.selectedGrammar?.length>=2?student.selectedGrammar:undefined);
-      const patch={stage:target};
-      if(target>=STAGE.KOREAN)patch.theme=student.theme || sample.theme;
-      if(target>=STAGE.GRAMMAR)patch.koreanLyrics=student.koreanLyrics || sample.koreanLyrics;
-      if(target>=STAGE.SHEET)patch.selectedGrammar=sample.selectedGrammar;
-      if(target>=STAGE.QUIZ){
-        const at=timestamp();
-        patch.sheetResults=Object.fromEntries(sample.selectedGrammar.map(id=>[id,{score:100,best:100,completed:true,attempts:1,at}]));
-        patch.sheetAnswers=Object.fromEntries(sample.selectedGrammar.map(id=>[id,sheetAnswerValues(grammar.find(item=>item.id===id))]));
-      }
-      if(target>=STAGE.ENGLISH)patch.quizResults=Object.fromEntries(sample.selectedGrammar.map(id=>[id,{score:100,passed:true,attempts:1,at:timestamp()}]));
-      if(target>=STAGE.POLISH)patch.englishLyrics=student.englishLyrics || sample.englishLyrics;
-      if(target>=STAGE.SUBMIT){patch.songTitle=student.songTitle || sample.songTitle;patch.musicStyle=student.musicStyle || sample.musicStyle;patch.finalLyrics=student.finalLyrics || `[Verse 1]\n${patch.koreanLyrics}\n\n[Verse 2]\n${patch.englishLyrics}`;}
+      const ids=sample.selectedGrammar,at=timestamp();
+      const has=step=>target>=step;
+      const patch={
+        stage:target,
+        theme:student.theme || sample.theme,
+        koreanLyrics:has(STAGE.KOREAN)?(student.koreanLyrics || sample.koreanLyrics):'',
+        selectedGrammar:has(STAGE.GRAMMAR)?ids:[],
+        sheetAnswers:has(STAGE.SHEET)?Object.fromEntries(ids.map(id=>[id,sheetAnswerValues(grammar.find(item=>item.id===id))])):{},
+        sheetResults:has(STAGE.SHEET)?Object.fromEntries(ids.map(id=>[id,{score:100,best:100,completed:true,attempts:1,at}])):{},
+        quizResults:has(STAGE.QUIZ)?Object.fromEntries(ids.map(id=>[id,{score:100,passed:true,attempts:1,at}])):{},
+        englishLyrics:has(STAGE.ENGLISH)?(student.englishLyrics || sample.englishLyrics):'',
+        songTitle:has(STAGE.POLISH)?(student.songTitle || sample.songTitle):'',
+        musicStyle:has(STAGE.POLISH)?(student.musicStyle || sample.musicStyle):'',
+        recommendations:has(STAGE.GRAMMAR)?student.recommendations || []:[],
+      };
+      patch.finalLyrics=has(STAGE.POLISH)?(student.finalLyrics || `[Verse 1]\n${patch.koreanLyrics}\n\n[Verse 2]\n${patch.englishLyrics}`):'';
       const updated=touch(record,patch);studentStore.write(state);
-      return response({student:updated,room:visibleRoom(record.room)});
+      const quizKeys=has(STAGE.QUIZ)?Object.fromEntries(ids.map(id=>[id,quizAnswerKey(grammar.find(item=>item.id===id))])):{};
+      return response({student:updated,room:visibleRoom(record.room),quizKeys});
     }
     if(action==='ai'){
       const ticket=record.room.aiTicket || teacherStore.read().settings.aiTicket;

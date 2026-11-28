@@ -11,7 +11,7 @@ function ipOf(req){return String(req.headers?.['x-forwarded-for']||req.socket?.r
 function studentInput(value) {
   if(!value||typeof value!=='object'||Array.isArray(value))throw new AppError('VALIDATION','학습 내용을 확인해 주세요.');
   const student={};
-  for(const [field,maximum]of Object.entries({theme:500,koreanLyrics:1000,englishLyrics:2000,musicStyle:500}))student[field]=textField(value[field]??'',field,maximum);
+  for(const [field,maximum]of Object.entries({theme:500,koreanLyrics:1000,englishLyrics:2000,musicStyle:1000}))student[field]=textField(value[field]??'',field,maximum);
   const selected=value.selectedGrammar??[];
   if(!Array.isArray(selected)||selected.length>MAX_GRAMMAR||new Set(selected).size!==selected.length||selected.some(id=>!units().some(unit=>unit.id===id)))throw new AppError('VALIDATION','선택한 문법 목록을 확인해 주세요.');
   student.selectedGrammar=[...selected];

@@ -136,7 +136,7 @@ export function sanitizeSubmission(value,{grammarIds=DEFAULT_GRAMMAR_IDS,now=Dat
     chat,koreanLyrics:text(inputStudent.koreanLyrics,1000),
     selectedGrammar,quizResults,sheetResults,sheetAnswers,
     englishLyrics:text(inputStudent.englishLyrics,2000),
-    musicStyle:text(inputStudent.musicStyle,500),
+    musicStyle:text(inputStudent.musicStyle,1000),
     songTitle:text(inputStudent.songTitle,100),
     finalLyrics:text(inputStudent.finalLyrics,5000),
     sunoUrl:text(inputStudent.sunoUrl,500,{trim:true}),

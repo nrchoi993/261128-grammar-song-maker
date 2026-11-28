@@ -174,3 +174,25 @@ test('version 2 submission files are migrated to the eight-step flow',async()=>{
   assert.equal(restored.student.stage,7);
   assert.ok(restored.student.selectedGrammar.every(id=>restored.student.sheetResults[id].legacy));
 });
+
+test('preview fill is inclusive of the target step and clears every later step',async()=>{
+  const preview=setup({preview:true});
+  await preview.api('join',{});
+  const full=await preview.api('previewFill',{stage:7});
+  assert.ok(full.student.finalLyrics && full.student.songTitle && full.student.musicStyle);
+  assert.ok(Object.keys(full.quizKeys||{}).length>=2,'quiz keys come back so the quiz form can be prefilled');
+  const expectations=[
+    [0,s=>s.theme && !s.koreanLyrics && s.selectedGrammar.length===0],
+    [1,s=>s.koreanLyrics && s.selectedGrammar.length===0],
+    [2,s=>s.selectedGrammar.length>=2 && Object.keys(s.sheetResults).length===0],
+    [3,s=>Object.values(s.sheetResults).every(r=>r.completed) && Object.keys(s.sheetResults).length>=2 && Object.keys(s.quizResults).length===0],
+    [4,s=>Object.values(s.quizResults).every(r=>r.passed) && Object.keys(s.quizResults).length>=2 && !s.englishLyrics],
+    [5,s=>s.englishLyrics && !s.finalLyrics && !s.musicStyle],
+    [6,s=>s.finalLyrics && s.musicStyle && s.songTitle],
+  ];
+  for(const [stage,ok] of expectations){
+    const {student}=await preview.api('previewFill',{stage});
+    assert.equal(student.stage,stage);
+    assert.ok(ok(student),`stage ${stage} fill state`);
+  }
+});

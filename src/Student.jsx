@@ -7,7 +7,8 @@ import { invitationFromLocation } from './local.js';
 import { submissionCsvRows, parseSubmissionCsv } from '../shared/submission-csv.js';
 import { STAGES, STAGE, MIN_GRAMMAR, MAX_GRAMMAR } from '../shared/stages.js';
 import { QUIZ_PASS } from '../shared/grading.js';
-import { tidy, lyricLines, useWide, ErrorMessage, LengthMeter, Stepper, StepGuide, SlideViewer, SheetForm, QuizForm, UnitTabs, countSheetBlanks, useSelectedUnits } from './StudentParts.jsx';
+import { ProgressImageDialog } from './ProgressImage.jsx';
+import { tidy, lyricLines, useWide, ErrorMessage, LengthMeter, StylePicker, Stepper, StepGuide, SlideViewer, SheetForm, QuizForm, UnitTabs, countSheetBlanks, useSelectedUnits } from './StudentParts.jsx';
 
 const timeLabel = value => value ? new Date(value).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '';
 const songText = student => `[Verse 1]\n${tidy(student.koreanLyrics)}\n\n[Verse 2]\n${tidy(student.englishLyrics)}`;
@@ -55,6 +56,7 @@ export default function Student({ notify = () => {} }) {
   const [rhymeWord, setRhymeWord] = useState('');
   const [sunoDraft, setSunoDraft] = useState(null);
   const [conflicted, setConflicted] = useState(false);
+  const [imageStep, setImageStep] = useState(null);
   const conflictRef = useRef(false);
   const studentRef = useRef(null);
   const pendingRef = useRef({});
@@ -234,7 +236,7 @@ export default function Student({ notify = () => {} }) {
   async function advance(next) {
     await run('advance', async () => {
       const result = await save({ stage: next });
-      if (result) goTo(result.student.stage);
+      if (result) { goTo(result.student.stage); notify(`‘${STAGES[next - 1]}’ 단계 완료! 📸 버튼으로 참여 이미지를 저장할 수 있어요.`, 'success'); }
     });
   }
 
@@ -352,8 +354,11 @@ export default function Student({ notify = () => {} }) {
       pendingRef.current = {};
       const data = await api('previewFill', { stage: target });
       installStudent(data.student, data.room, { navigate: true });
-      setSheetFeedback({}); setQuizFeedback({});
-      notify(`예시 내용으로 ${target + 1}단계까지 채웠어요.`, 'success');
+      setView(target);
+      setSheetFeedback({}); setSheetKeys({}); setQuizFeedback({}); setQuizKeys({}); setAiResult({}); setSunoDraft(null);
+      setQuizAnswers(data.quizKeys || {});
+      setSheetUnitId(''); setQuizUnitId('');
+      notify(`${target + 1}. ${STAGES[target]}까지 예시로 채웠어요.${target < STAGES.length - 1 ? ' 이후 단계는 비워 두었어요.' : ''}`, 'success');
     });
   }
   async function previewReset() {
@@ -430,7 +435,7 @@ export default function Student({ notify = () => {} }) {
     {preview && <section className="mode-banner preview">
       <div><strong>교사 미리보기 · 학생 시점 체험</strong><p>모든 단계를 자유롭게 오갈 수 있어요. 기록은 학생 기록과 따로 보관되며 제출 파일로 저장되지 않아요.{room?.aiTicket ? ' 이 반의 AI 연결로 실제 AI를 사용해요.' : ''}</p></div>
       <div className="mode-actions">
-        <label className="inline-field">예시로 채우기<select value="" disabled={!!busy} onChange={event => { if (event.target.value !== '') previewFill(Number(event.target.value)); }}><option value="">단계 선택</option>{STAGES.map((label, index) => <option key={label} value={index}>{index + 1}. {label}까지</option>)}</select></label>
+        <label className="inline-field">예시로 채우기<select value="" disabled={!!busy} onChange={event => { if (event.target.value !== '') previewFill(Number(event.target.value)); }}><option value="">어디까지 채울까요?</option>{STAGES.map((label, index) => <option key={label} value={index}>{index + 1}. {label}{index === 0 ? '만' : '까지 완료'}</option>)}</select></label>
         <button type="button" className="btn small ghost" onClick={previewReset} disabled={!!busy}>처음부터</button>
         <a className="btn small ghost" href="/teacher">대시보드로 ←</a>
       </div>
@@ -446,7 +451,7 @@ export default function Student({ notify = () => {} }) {
       <div className="files-grid">
         <div className="file-action"><h3>제출용 결과 CSV</h3><p>가사·문법 학습지·퀴즈 결과가 담겨요. 선생님께 제출하는 파일이에요.</p><button className="btn primary" onClick={exportCsv} disabled={!!busy || preview}>결과 CSV 저장 ↓</button></div>
         <div className="file-action"><h3>학습 파일 (JSON)</h3><p>대화 기록까지 모두 담긴 백업이에요. 다른 기기에서 이어 쓸 때 사용해요.</p><button className="btn" onClick={exportStudyFile} disabled={!!busy || demo || preview}>JSON 저장 ↓</button></div>
-        <div className="file-action"><h3>현재 단계 이미지</h3><p>지금 보이는 단계를 PNG로 저장해요.</p><button className="btn" onClick={() => png()} disabled={!!busy}>PNG 저장 ↓</button></div>
+        <div className="file-action highlight"><h3>📸 단계 참여 이미지</h3><p>단계별 참여 현황을 카드 이미지로 저장해 패들렛에 올려요.</p><button className="btn primary" onClick={() => { setFilesOpen(false); setImageStep(view); }}>이미지 만들기</button></div>
         <div className="file-action"><h3>파일 불러오기</h3><p>저장해 둔 JSON·CSV로 이어서 작성해요.</p><label className={`btn ${demo || preview ? 'disabled' : ''}`}><input className="sr-only" type="file" accept=".json,.csv,application/json,text/csv" disabled={!!busy || demo || preview} onChange={restoreFile} />파일 선택</label></div>
       </div>
       <small className="muted">기록은 이 기기의 브라우저에만 저장돼요. 브라우저 데이터를 지우면 사라지니, 중요한 순간에는 파일로 보관하세요.</small>
@@ -461,7 +466,7 @@ export default function Student({ notify = () => {} }) {
     <div className={`step-layout ${guideLayout === 'side' ? 'with-side' : ''}`}>
       {guideLayout === 'top' && <StepGuide index={view} layout="top" defaultOpen={false} />}
       <section className="card stage-card" ref={stageRef}>
-        <div className="stage-heading"><div><span className="eyebrow">STEP {String(view + 1).padStart(2, '0')} / {String(STAGES.length).padStart(2, '0')}</span><h1>{STAGES[view]}</h1></div></div>
+        <div className="stage-heading"><div><span className="eyebrow">STEP {String(view + 1).padStart(2, '0')} / {String(STAGES.length).padStart(2, '0')}</span><h1>{STAGES[view]}</h1></div><button type="button" className="btn photo-btn" data-no-export onClick={() => setImageStep(view)}><span aria-hidden="true">📸</span><span>참여 이미지 저장<small>패들렛 인증용</small></span></button></div>
         <fieldset className="plain-fieldset" disabled={room?.open === false || busy === 'reload' || busy === 'restore-file'}>
 
         {view === STAGE.THEME && <div className="stack">
@@ -547,12 +552,16 @@ export default function Student({ notify = () => {} }) {
 
         {view === STAGE.POLISH && <div className="stack">
           <p className="section-lead">내 문장에 리듬을 입혀요.</p>
-          <div className="form-grid"><label className="field">노래 제목<input value={student.songTitle || ''} maxLength={100} onChange={event => edit({ songTitle: event.target.value })} placeholder="내 노래에 이름을 붙여 주세요" /></label><label className="field">음악 스타일 · Styles<input value={student.musicStyle || ''} maxLength={500} onChange={event => edit({ musicStyle: event.target.value })} placeholder="예: warm indie pop, acoustic guitar, gentle vocals" /><small className="muted">장르, 분위기, 빠르기, 악기, 보컬 느낌</small></label></div>
+          <label className="field">노래 제목<input value={student.songTitle || ''} maxLength={100} onChange={event => edit({ songTitle: event.target.value })} placeholder="내 노래에 이름을 붙여 주세요" /></label>
+          <section className="style-box"><div className="style-box-head"><h3>🎹 음악 스타일 고르기 · Suno Styles</h3><button type="button" className="btn small ghost" disabled={!tidy(student.musicStyle)} onClick={() => copy(student.musicStyle)}>스타일 복사</button></div>
+            <StylePicker value={student.musicStyle || ''} disabled={!!busy} onChange={musicStyle => edit({ musicStyle })} />
+            <label className="field">완성된 Style 문장 · 직접 고쳐 써도 돼요<textarea rows="2" className="style-output" lang="en" value={student.musicStyle || ''} maxLength={1000} onChange={event => edit({ musicStyle: event.target.value })} placeholder="위에서 칩을 고르면 자동으로 채워져요." /></label>
+          </section>
           <div className="row wrap"><button type="button" className="btn" disabled={!!busy} onClick={() => { if (!tidy(student.finalLyrics) || window.confirm('현재 편집 중인 최종 가사를 원본 1·2절로 바꿀까요?')) edit({ finalLyrics: songText(student) }); }}>내 1·2절 불러오기</button>{hasAi && <button type="button" className="btn" disabled={!!busy || !enReady(student.englishLyrics)} onClick={() => ai('polish')}>{busy === 'polish' ? '리듬을 살펴보는 중…' : '✨ 가사 다듬기 3가지 제안'}</button>}</div>
           {aiResult.polish && <div className="ai-feedback"><span className="eyebrow">RHYTHM IDEAS</span><p className="pre-wrap">{aiResult.polish}</p><small className="muted">내 뜻이 유지되는지 살펴보고, 마음에 드는 부분만 직접 반영하세요.</small></div>}
           <label className="field">최종 가사 · Lyrics<textarea className="lyric-editor tall" rows="16" value={student.finalLyrics || ''} maxLength={5000} onChange={event => edit({ finalLyrics: event.target.value })} placeholder={songText(student)} /><small className="muted">[Verse 1] 아래에 한국어, [Verse 2] 아래에 영어를 넣어요.</small></label>
           {hasAi && <details className="rhyme-tool"><summary>끝말이 고민될 때 · 라임 도우미</summary><div className="chat-composer"><label className="sr-only" htmlFor="rhyme-word">라임을 찾을 단어</label><input id="rhyme-word" value={rhymeWord} maxLength={100} onChange={event => setRhymeWord(event.target.value)} placeholder="한국어 또는 영어 단어" /><button type="button" className="btn" disabled={!!busy || !tidy(rhymeWord)} onClick={() => ai('rhyme', tidy(rhymeWord))}>라임 찾기</button></div>{aiResult.rhyme && <p className="pre-wrap">{aiResult.rhyme.replace(/\*\*/g, '')}</p>}</details>}
-          <details className="suno-guide"><summary>Suno에서 내 노래 만들기 (선택)</summary><ol><li><a href="https://suno.com/create" target="_blank" rel="noreferrer">Suno Create</a>에서 직접 가사를 입력하는 Custom 화면을 열어요.</li><li><strong>Lyrics</strong>에 최종 가사, <strong>Styles</strong>에 음악 스타일, <strong>Title</strong>에 제목을 넣어요.</li><li>부르는 노래를 만들려면 Instrumental을 끈 상태로 Create를 눌러요.</li><li>완성되면 공유 링크를 아래에 붙여 넣어요.</li></ol><p className="small muted">메뉴 이름과 위치는 앱 업데이트에 따라 다를 수 있어요.</p><div className="row wrap"><button type="button" className="btn small" disabled={!tidy(student.finalLyrics)} onClick={() => copy(student.finalLyrics)}>가사 복사</button><button type="button" className="btn small" disabled={!tidy(student.musicStyle)} onClick={() => copy(student.musicStyle)}>스타일 복사</button><button type="button" className="btn small" disabled={!tidy(student.songTitle)} onClick={() => copy(student.songTitle)}>제목 복사</button></div></details>
+          <details className="suno-guide"><summary>Suno에서 내 노래 만들기 (선택)</summary><ol><li><a href="https://suno.com/create" target="_blank" rel="noreferrer">Suno Create</a>에서 가사를 직접 입력하는 화면(Custom)을 열어요. 무료 계정은 v6-mini 모델을 써요.</li><li><strong>Lyrics</strong>에 최종 가사, <strong>Styles</strong>에 위에서 고른 스타일, <strong>Title</strong>에 제목을 붙여 넣어요.</li><li>부르는 노래를 만들려면 Instrumental을 끈 상태로 Create를 눌러요.</li><li>완성되면 공유 링크를 아래에 붙여 넣어요.</li></ol><p className="small muted">2026년 11월 기준 안내예요. 앱 업데이트에 따라 메뉴 이름과 위치가 다를 수 있어요.</p><div className="row wrap"><button type="button" className="btn small" disabled={!tidy(student.finalLyrics)} onClick={() => copy(student.finalLyrics)}>가사 복사</button><button type="button" className="btn small" disabled={!tidy(student.musicStyle)} onClick={() => copy(student.musicStyle)}>스타일 복사</button><button type="button" className="btn small" disabled={!tidy(student.songTitle)} onClick={() => copy(student.songTitle)}>제목 복사</button></div></details>
           <label className="field">완성한 노래 링크 · 선택<input type="url" inputMode="url" value={sunoValue} maxLength={500} onChange={event => { const value = event.target.value; setSunoDraft(value); if (!tidy(value) || SUNO.test(tidy(value))) edit({ sunoUrl: tidy(value) }); }} placeholder="https://suno.com/song/…" /><small className={sunoValid ? 'muted' : 'error-text'}>{sunoValid ? '링크가 없어도 가사 작품을 먼저 제출할 수 있어요.' : 'Suno의 /song/ 또는 /s/ 공유 링크를 끝까지 붙여 넣어 주세요.'}</small></label>
           {stepFooter(STAGE.SUBMIT, "제출 파일 준비하기 →")}
         </div>}
@@ -564,13 +573,14 @@ export default function Student({ notify = () => {} }) {
           <div className="lyric-final"><p className="pre-wrap">{student.finalLyrics}</p></div>
           <p><strong>음악 스타일</strong><br /><span className="muted">{student.musicStyle || '직접 선택한 스타일'}</span></p>
           {student.sunoUrl && <a className="btn" href={/^https:\/\//.test(student.sunoUrl) ? student.sunoUrl : undefined} target="_blank" rel="noreferrer">완성한 노래 듣기 ↗</a>}
-          <div className="submit-box" data-no-export><h3>선생님께 제출하기</h3><ol><li><strong>결과 CSV 저장</strong> 버튼을 눌러 파일을 받아요.</li><li>선생님이 안내한 곳(클래스룸 등)에 파일을 올려요.</li><li>내용을 고쳤다면 새 파일을 다시 제출해요.</li></ol><div className="row wrap"><button type="button" className="btn primary lg" disabled={!!busy || preview} onClick={exportCsv}>제출용 결과 CSV 저장 ↓</button><button type="button" className="btn" disabled={!!busy} onClick={() => png()}>작품 PNG 저장 ↓</button><button type="button" className="btn" disabled={!!busy || demo || preview} onClick={exportStudyFile}>JSON 백업 ↓</button><button type="button" className="btn ghost" onClick={() => copy(student.finalLyrics)}>가사 복사</button></div>{preview && <small className="muted">교사 미리보기에서는 제출 파일을 만들지 않아요.</small>}</div>
+          <div className="submit-box" data-no-export><h3>선생님께 제출하기</h3><ol><li><strong>결과 CSV 저장</strong> 버튼을 눌러 파일을 받아요.</li><li>선생님이 안내한 곳(클래스룸 등)에 파일을 올려요.</li><li>내용을 고쳤다면 새 파일을 다시 제출해요.</li></ol><div className="row wrap"><button type="button" className="btn primary lg" disabled={!!busy || preview} onClick={exportCsv}>제출용 결과 CSV 저장 ↓</button><button type="button" className="btn" disabled={!!busy} onClick={() => setImageStep(STAGE.SUBMIT)}>📸 작품 이미지 저장</button><button type="button" className="btn" disabled={!!busy || demo || preview} onClick={exportStudyFile}>JSON 백업 ↓</button><button type="button" className="btn ghost" onClick={() => copy(student.finalLyrics)}>가사 복사</button></div>{preview && <small className="muted">교사 미리보기에서는 제출 파일을 만들지 않아요.</small>}</div>
           <div className="step-footer"><button type="button" className="btn ghost" onClick={() => goTo(STAGE.POLISH)} disabled={!!busy}>← 가사·링크 수정</button><span /></div>
         </div>}
         </fieldset>
       </section>
       {guideLayout === 'side' && <StepGuide index={view} layout="side" defaultOpen />}
     </div>
+    {imageStep !== null && <ProgressImageDialog student={student} room={room} units={selected} initialStep={imageStep} free={preview} notify={notify} onClose={() => setImageStep(null)} />}
     <footer className="student-footer"><span>Grammar Song Maker</span><span>내가 쓰고, 배우고, 노래하는 영어</span></footer>
   </main>;
 }

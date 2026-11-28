@@ -49,6 +49,47 @@ function resolveContext() {
   return { path, home: '/', label: 'YOUR WORDS, YOUR SONG', mode: 'home' };
 }
 
+const FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=button]),textarea,select';
+/**
+ * Mobile keyboards cover the lower half of the screen. While a field is focused:
+ * the sticky header stops overlaying content, toasts step aside, and the field is scrolled to the middle of what is still visible.
+ */
+function useKeyboardSafeArea() {
+  React.useEffect(() => {
+    const root = document.documentElement;
+    const vv = window.visualViewport;
+    const touch = Boolean(window.matchMedia?.('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 || 'ontouchstart' in window);
+    if (!touch) return undefined;
+    let timer;
+    const field = () => { const el = document.activeElement; return el?.matches?.(FIELD) ? el : null; };
+    const reveal = () => {
+      const el = field(); if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const top = vv ? vv.offsetTop : 0, height = vv ? vv.height : window.innerHeight;
+      const header = root.classList.contains('kb-open') ? 0 : (document.querySelector('.app-header')?.offsetHeight || 0);
+      const visibleTop = top + header + 8, visibleBottom = top + height - 16;
+      if (rect.top < visibleTop || rect.bottom > visibleBottom) {
+        const target = rect.height > height * 0.6 ? 'start' : 'center';
+        el.scrollIntoView({ block: target, behavior: 'smooth' });
+      }
+    };
+    // On touch devices a focused text field means the on-screen keyboard is (about to be) open.
+    const update = () => {
+      const open = Boolean(field());
+      root.classList.toggle('kb-open', open);
+      if (vv) root.style.setProperty('--vv-height', `${Math.round(vv.height)}px`);
+      clearTimeout(timer); if (open) timer = setTimeout(reveal, 80);
+    };
+    const focusIn = event => { if (event.target.matches?.(FIELD)) { root.classList.add('kb-open'); clearTimeout(timer); timer = setTimeout(reveal, 320); } };
+    const focusOut = () => setTimeout(update, 120);
+    document.addEventListener('focusin', focusIn);
+    document.addEventListener('focusout', focusOut);
+    vv?.addEventListener('resize', update);
+    window.addEventListener('resize', update);
+    return () => { clearTimeout(timer); document.removeEventListener('focusin', focusIn); document.removeEventListener('focusout', focusOut); vv?.removeEventListener('resize', update); window.removeEventListener('resize', update); root.classList.remove('kb-open'); };
+  }, []);
+}
+
 function Brand({ href, mode }) {
   const label = mode === 'student' ? '내 작사 작업실로 돌아가기' : mode === 'preview' ? '교사 대시보드로 돌아가기' : 'Grammar Song Maker 홈';
   return <a href={href} className="brand" aria-label={label}><span className="brand-mark" aria-hidden="true">♫</span><span className="brand-text">Grammar <b>Song Maker</b><small>나의 이야기가 노래로</small></span></a>;
@@ -66,6 +107,7 @@ function App() {
   const [toast,setToast] = useState(null);
   const notify=useCallback((message,type='info')=> {setToast({message,type,id:Date.now()});},[]);
   const context = resolveContext();
+  useKeyboardSafeArea();
   React.useEffect(()=>{
     if(!toast)return undefined;
     const timer=setTimeout(()=>setToast(current=>current?.id===toast.id?null:current),toast.type==='error'?9000:4500);

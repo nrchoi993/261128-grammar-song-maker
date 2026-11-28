@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { STEP_GUIDES } from './examples.js';
 import { STAGES } from '../shared/stages.js';
+import { STYLE_GROUPS, STYLE_PRESETS, parseStyle, toggleStyle, presetStyle, describeChip } from './sunoStyles.js';
 
 export const tidy = value => String(value || '').trim();
 export const lyricLines = value => tidy(value).split(/\n/).map(line => line.trim()).filter(line => line && !/^\[[^\]]+\]$/.test(line));
@@ -158,4 +159,21 @@ export function UnitTabs({ units, current, onSelect, status, label }) {
 
 export function useSelectedUnits(curriculum, selectedIds) {
   return useMemo(() => (selectedIds || []).map(id => curriculum.find(unit => unit.id === id)).filter(Boolean), [curriculum, selectedIds]);
+}
+
+/** Suno Style 칩 선택기. 선택 상태는 Style 문자열에서 바로 읽으므로 직접 고쳐 쓴 내용과 항상 일치해요. */
+export function StylePicker({ value, onChange, disabled }) {
+  const { chosen, custom } = parseStyle(value);
+  const [info, setInfo] = useState('칩을 누르면 뜻이 여기에 나와요. 다시 누르면 선택이 풀려요.');
+  const length = String(value || '').length;
+  return <div className="style-picker">
+    <div className="style-presets"><span className="style-label">빠른 추천</span><div className="chip-row">{STYLE_PRESETS.map(preset => <button type="button" key={preset.name} className="chip preset" disabled={disabled} onClick={() => { onChange(presetStyle(value, preset)); setInfo(`‘${preset.name}’ 조합을 넣었어요. 원하는 칩만 바꿔 보세요.`); }}>{preset.name}</button>)}</div></div>
+    {STYLE_GROUPS.map(group => <div className="style-group" key={group.id}>
+      <span className="style-label">{group.label}<small>{group.hint}</small></span>
+      <div className="chip-row">{group.items.map(item => { const on = chosen[group.id].includes(item.value); return <button type="button" key={item.value} className={`chip ${on ? 'selected' : ''}`} aria-pressed={on} disabled={disabled} title={item.desc} onClick={() => { onChange(toggleStyle(value, group.id, item.value)); setInfo(on ? `‘${item.ko}’ 선택을 풀었어요.` : describeChip(item.value)); }}>{item.ko}<span lang="en">{item.value}</span></button>; })}</div>
+    </div>)}
+    <p className="style-info" role="status">ℹ️ {info}</p>
+    {custom.length > 0 && <p className="small muted">직접 쓴 표현: {custom.join(', ')}</p>}
+    <small className={`muted ${length > 1000 ? 'error-text' : ''}`}>{length.toLocaleString()} / 1,000자 · Suno는 앞쪽 단어를 더 강하게 반영해요.</small>
+  </div>;
 }
