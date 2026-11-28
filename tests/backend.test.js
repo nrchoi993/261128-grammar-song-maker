@@ -1,12 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
 import {
-  encryptionKey, encryptSecret, decryptSecret, normalizeRecovery, hashRecovery,
-  newRecoveryCode, sanitizeProgress, gradeQuiz, sanitizeCurriculum, validateTeacherClaims, progressRevision, studentSummary,
+  sanitizeProgress, gradeQuiz, sanitizeCurriculum, progressRevision, studentSummary,
 } from '../server/core.js';
 
-const key = randomBytes(32);
 const units = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6'].map((id, index) => ({
   id, lesson: index + 1, title: `Grammar ${index + 1}`,
   worksheet: { source: '교사용 수업 자료', items: [{ prompt: 'I ___ happy.', answer: 'am', explanation: 'be동사' }] },
@@ -20,46 +17,6 @@ const englishLyrics = ['I wish that I could fly', 'We will keep our dreams alive
 const passed = { g1: { passed: true, score: 80 }, g2: { passed: true, score: 100 }, g3: { passed: true, score: 80 } };
 const base = { id: 'student1', roomId: 'room1', stage: 0, theme: '', koreanLyrics: '', selectedGrammar: [], quizResults: {}, englishLyrics: '', chat: [] };
 const ready = { ...base, stage: 3, theme: '친구와 미래의 꿈', koreanLyrics, selectedGrammar: ['g1', 'g2', 'g3'], quizResults: passed, englishLyrics };
-
-// These checks protect secrets and identity boundaries without calling live services.
-test('encryption key must decode to exactly 32 bytes', () => {
-  assert.equal(encryptionKey({ API_KEY_ENCRYPTION_KEY: key.toString('base64') }).length, 32);
-  assert.throws(() => encryptionKey({}));
-  assert.throws(() => encryptionKey({ API_KEY_ENCRYPTION_KEY: randomBytes(16).toString('base64') }));
-});
-
-test('teacher API keys round-trip only under the correct key', () => {
-  const encrypted = encryptSecret('teacher-private-key', key);
-  assert.equal(decryptSecret(encrypted, key), 'teacher-private-key');
-  assert.ok(!JSON.stringify(encrypted).includes('teacher-private-key'));
-  assert.throws(() => decryptSecret(encrypted, randomBytes(32)));
-});
-
-test('authenticated encryption rejects modified ciphertext', () => {
-  const encrypted = encryptSecret('teacher-private-key', key);
-  const data = Buffer.from(encrypted.ciphertext, 'base64');
-  data[0] ^= 1;
-  assert.throws(() => decryptSecret({ ...encrypted, ciphertext: data.toString('base64') }, key));
-});
-
-test('recovery credential normalization preserves identity across formatting', () => {
-  const recovery = newRecoveryCode();
-  assert.ok(normalizeRecovery(recovery).length >= 20);
-  assert.equal(normalizeRecovery(recovery.toLowerCase()), normalizeRecovery(recovery));
-  assert.equal(hashRecovery('room1', recovery, key), hashRecovery('room1', recovery.toLowerCase(), key));
-  assert.notEqual(hashRecovery('room1', recovery, key), hashRecovery('room2', recovery, key));
-  assert.notEqual(hashRecovery('room1', recovery, key), hashRecovery('room1', newRecoveryCode(), key));
-});
-
-test('Google teacher identity requires verified email and excludes student claims', () => {
-  const teacher = { uid: 'teacher', email: 'teacher@example.com', email_verified: true, firebase: { sign_in_provider: 'google.com' } };
-  assert.doesNotThrow(() => validateTeacherClaims(teacher));
-  assert.throws(() => validateTeacherClaims({ ...teacher, role: 'student' }));
-  assert.throws(() => validateTeacherClaims({ ...teacher, email_verified: false }));
-  assert.throws(() => validateTeacherClaims({ ...teacher, firebase: { sign_in_provider: 'custom' } }));
-  assert.doesNotThrow(() => validateTeacherClaims(teacher, 'teacher@example.com,other@example.com'));
-  assert.throws(() => validateTeacherClaims(teacher, 'other@example.com'));
-});
 
 test('theme is required before the Korean draft stage', () => {
   assert.throws(() => sanitizeProgress(base, { stage: 1 }, units));
@@ -103,7 +60,7 @@ test('changing a prerequisite cannot retain an unlocked downstream stage', () =>
   assert.ok((output.stage ?? downstream.stage) < 4);
 });
 
-test('student patches cannot set server-owned identity or quiz results', () => {
+test('student patches cannot set stored identity or quiz results', () => {
   for (const patch of [{ id: 'other' }, { roomId: 'other' }, { quizResults: passed }, { ownerId: 'attacker' }]) {
     let output;
     try { output = sanitizeProgress(base, patch, units); }
@@ -112,7 +69,7 @@ test('student patches cannot set server-owned identity or quiz results', () => {
   }
 });
 
-test('80 percent quiz threshold is graded on the server with feedback', () => {
+test('80 percent quiz threshold is graded with feedback', () => {
   const all = gradeQuiz(units[0], [0, 1, 2, 3, 0]);
   assert.equal(all.score, 100);
   assert.equal(all.passed, true);

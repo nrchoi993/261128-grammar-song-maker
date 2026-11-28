@@ -8,6 +8,9 @@ export function downloadBlob(blob,filename) {
 export function downloadCsv(rows,filename='학생_결과물.csv') {
   downloadBlob(new Blob([csvText(rows)],{type:'text/csv;charset=utf-8;'}),filename);
 }
+export function downloadJson(value,filename='학습_제출_파일.json') {
+  downloadBlob(new Blob([JSON.stringify(value,null,2)],{type:'application/json;charset=utf-8'}),filename.endsWith('.json')?filename:`${filename}.json`);
+}
 export async function copyText(text) {
   if(navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
   const el=document.createElement('textarea'); el.value=text; el.style.position='fixed';el.style.opacity='0';document.body.appendChild(el);el.select();

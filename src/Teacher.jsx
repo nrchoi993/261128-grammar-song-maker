@@ -1,56 +1,31 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {onAuthStateChanged} from 'firebase/auth';
 import QRCode from 'qrcode';
 import {api, friendlyError} from './api.js';
-import {auth, configured, signInTeacher, signOutUser} from './firebase.js';
+import {teacherLogin, teacherLogout, getTeacherSession} from './session.js';
 import {copyText, downloadCsv, downloadStagePng} from './exports.js';
+import {isDemoMode} from './demo.js';
+import {makeInvitation} from './local.js';
+import {parseSubmissionCsv,submissionCsvRows} from '../shared/submission-csv.js';
 
-const STAGES = ['주제 탐색', '한국어 작사', '문법 선택', '문법 복습', '영어 작사', '곡 다듬기', '제출 완료'];
+const STAGES = ['주제 탐색','한국어 작사','문법 선택','문법 복습','영어 작사','곡 다듬기','제출 파일 준비'];
+const count = value => Array.isArray(value) ? value.length : Number(value || 0);
 function dateValue(value) {
   if (!value) return null;
-  let date;
-  if (value instanceof Date) date = new Date(value.getTime());
-  else if (typeof value === 'object') {
-    const seconds = value.seconds ?? value._seconds;
-    if (!Number.isFinite(seconds)) return null;
-    date = new Date(seconds * 1000);
-  } else date = new Date(value);
-  return Number.isNaN(+date) ? null : date;
+  const result = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(+result) ? null : result;
 }
-
 function formatTime(value) {
-  const date = dateValue(value);
-  return date && !Number.isNaN(+date) ? date.toLocaleString('ko-KR', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'}) : '—';
+  const result = dateValue(value);
+  return result ? result.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '—';
 }
-function online(student) {
-  const date = dateValue(student.lastSeenAt);
-  return date && Date.now() - +date < 65000;
-}
-function errorLabel(error) {
-  return friendlyError(error || {message:'요청을 처리하지 못했습니다. 다시 시도해 주세요.',code:'UNKNOWN'});
-}
-function DiagnosticError({error}) {
-  return error ? <div role="alert" className="notice error">{errorLabel(error)}</div> : null;
-}
-function safeFilename(text) {
-  return String(text || '학급').replace(/[\\/:*?"<>|]/g, '_');
-}
-function csvData(room, students, names) {
-  const header = ['반', '참여 코드', '학번', '이름', '현재 단계', '접속 상태', '주제', '선택 문법', '문법 퀴즈 결과', '곡 제목', '한국어 1절', '영어 2절', '최종 가사', '음악 스타일', 'Suno 작품 링크', '마지막 저장', '마지막 접속', '주제 탐색 대화'];
-  const data = students.map(student => [
-    room.name, room.code, student.number, student.name, STAGES[student.stage] || STAGES[0], online(student) ? '접속 중' : '접속 대기', student.theme || '',
-    (student.selectedGrammar || []).map(id => names[id] || id).join(' / '),
-    Object.entries(student.quizResults || {}).map(([id,result]) => `${names[id] || id}: ${result.score}점 (${result.passed ? '통과' : '복습 필요'}, ${result.attempts || 1}회)`).join(' / '),
-    student.songTitle || '', student.koreanLyrics || '', student.englishLyrics || '', student.finalLyrics || '', student.musicStyle || '', student.sunoUrl || '',
-    dateValue(student.updatedAt)?.toISOString() || '', dateValue(student.lastSeenAt)?.toISOString() || '',
-    (student.chat || []).map(entry => `${entry.role === 'user' ? '학생' : 'AI'}: ${entry.content}`).join('\n')
-  ]);
-  return [header,...data];
-}
-
-export default function Teacher({notify}) {
+function errorLabel(error) { return friendlyError(error || {message:'요청을 처리하지 못했습니다.'}); }
+function DiagnosticError({error}) { return error ? <div role="alert" className="notice error">{errorLabel(error)}</div> : null; }
+function safeFilename(value) { return String(value || '학급').replace(/[\\/:*?"<>|]/g,'_'); }
+export default function Teacher({notify = ()=>{}}) {
+  const demo = isDemoMode();
+  const [authReady,setAuthReady] = useState(false);
   const [user,setUser] = useState(null);
-  const [authReady,setAuthReady] = useState(!configured);
+  const [password,setPassword] = useState('');
   const [teacher,setTeacher] = useState(null);
   const [initError,setInitError] = useState(null);
   const [initializing,setInitializing] = useState(false);
@@ -58,11 +33,10 @@ export default function Teacher({notify}) {
   const [rooms,setRooms] = useState([]);
   const [roomId,setRoomId] = useState('');
   const [roomData,setRoomData] = useState(null);
-  const [pollError,setPollError] = useState(null);
+  const [roomError,setRoomError] = useState(null);
   const [refreshing,setRefreshing] = useState(false);
   const [lastRefresh,setLastRefresh] = useState(null);
   const [roomName,setRoomName] = useState('');
-  const [pollSeconds,setPollSeconds] = useState(10);
   const [apiKey,setApiKey] = useState('');
   const [model,setModel] = useState('gemini-2.5-flash');
   const [apiResult,setApiResult] = useState(null);
@@ -76,288 +50,246 @@ export default function Teacher({notify}) {
   const [exportProgress,setExportProgress] = useState(0);
   const [qrOpen,setQrOpen] = useState(false);
   const [qrData,setQrData] = useState('');
-  const [recovery,setRecovery] = useState(null);
   const [grammarNames,setGrammarNames] = useState({});
+  const [importReport,setImportReport] = useState(null);
+  const [importErrors,setImportErrors] = useState([]);
+  const [storageWarning,setStorageWarning] = useState(false);
+  const importRef = useRef(null);
   const dashboardRef = useRef(null);
-  const refreshLocks = useRef(new Set());
+  const detailRef = useRef(null);
   const currentRoom = useRef('');
+  const refreshLocks = useRef(new Set());
   currentRoom.current = roomId;
-  const selectedRoom = roomData?.room?.id === roomId ? roomData.room : rooms.find(room => room.id === roomId);
-  const students = roomData?.room?.id === roomId ? roomData.students || [] : [];
-  const joinUrl = selectedRoom?.code ? `${window.location.origin}/student?code=${encodeURIComponent(selectedRoom.code)}` : '';
-  const summaryDetail = students.find(student => student.id === detailId);
-  const fullDetailReady = detailState?.roomId === roomId && detailState?.studentId === detailId && Boolean(detailState?.student);
-  const detail = fullDetailReady ? detailState.student : summaryDetail;
-  const detailError = detailState?.roomId === roomId && detailState?.studentId === detailId ? detailState.error : null;
-  const sortedStudents = useMemo(() => [...students].sort((a,b) => String(a.number).localeCompare(String(b.number),'ko',{numeric:true}) || a.name.localeCompare(b.name,'ko')), [students]);
-  const filteredStudents = sortedStudents.filter(student => `${student.number} ${student.name}`.toLowerCase().includes(search.toLowerCase()));
+  const selectedRoom = roomData?.room?.id===roomId ? roomData.room : rooms.find(room=>room.id===roomId);
+  const students = roomData?.room?.id===roomId ? roomData.students || [] : [];
+  let invitation = '';
+  if (selectedRoom && !selectedRoom.isDemo) {
+    try {invitation=selectedRoom.invitation || makeInvitation(selectedRoom);} catch {}
+  }
+  const joinUrl = invitation ? `${window.location.origin}/student?class=${encodeURIComponent(invitation)}` : '';
+  const sortedStudents = useMemo(()=>[...students].sort((a,b)=>String(a.number).localeCompare(String(b.number),'ko',{numeric:true}) || a.name.localeCompare(b.name,'ko')),[students]);
+  const filteredStudents = sortedStudents.filter(student=>`${student.number} ${student.name}`.toLowerCase().includes(search.toLowerCase()));
+  const detailReady = detailState?.roomId===roomId && detailState?.studentId===detailId && Boolean(detailState.student);
+  const detail = detailReady ? detailState.student : students.find(student=>student.id===detailId);
+  const detailError = detailState?.roomId===roomId && detailState?.studentId===detailId ? detailState.error : null;
+  const rememberStorage = result => {if(result?.storagePersistent===false) setStorageWarning(true);};
 
-  useEffect(() => {
-    if (!auth) return;
-    return onAuthStateChanged(auth, next => {setUser(next);setAuthReady(true);}, error => {setInitError(error);setAuthReady(true);});
-  }, []);
+  useEffect(()=>{
+    let active=true;
+    getTeacherSession().then(result=>{if(active)setUser(result.teacher);}).catch(error=>{
+      if(active && error.code!=='AUTH')setInitError(error);
+    }).finally(()=>{if(active)setAuthReady(true);});
+    return ()=>{active=false;};
+  },[demo]);
 
-  const loadTeacher = useCallback(async () => {
-    const result = await api('me');
-    setTeacher(result.teacher);
-    setModel(result.teacher?.model || 'gemini-2.5-flash');
+  const loadTeacher = useCallback(async()=>{
+    const result=await api('me');setTeacher(result.teacher);setModel(result.teacher?.model || 'gemini-2.5-flash');
+    if(result.storagePersistent===false)setStorageWarning(true);
     return result.teacher;
-  }, []);
-  const loadRooms = useCallback(async () => {
-    const result = await api('rooms');
-    setRooms(result.rooms || []);
-    setRoomId(previous => (result.rooms || []).some(room => room.id === previous) ? previous : result.rooms?.[0]?.id || '');
+  },[]);
+  const loadRooms = useCallback(async()=>{
+    const result=await api('rooms');setRooms(result.rooms || []);
+    setRoomId(previous=>(result.rooms || []).some(room=>room.id===previous)?previous:result.rooms?.[0]?.id || '');
+    if(result.storagePersistent===false)setStorageWarning(true);
     return result.rooms || [];
-  }, []);
-  const initialize = useCallback(async () => {
+  },[]);
+  const initialize = useCallback(async()=>{
     setInitializing(true);setInitError(null);
     try {
       await Promise.all([loadTeacher(),loadRooms()]);
-      api('curriculum').then(result => setGrammarNames(Object.fromEntries((result.curriculum || result.grammar || []).map(item => [item.id,item.title])))).catch(() => {});
-    } catch (error) {setInitError(error);}
+      const result=await api('curriculum');
+      setGrammarNames(Object.fromEntries((result.curriculum || []).map(item=>[item.id,item.title])));
+    } catch(error) {setInitError(error);if(error.code==='AUTH')setUser(null);}
     finally {setInitializing(false);}
-  }, [loadTeacher,loadRooms]);
-  useEffect(() => {
-    if (!user) {setTeacher(null);setRooms([]);setRoomId('');setRoomData(null);return;}
+  },[loadTeacher,loadRooms]);
+  useEffect(()=>{
+    if(!user){setTeacher(null);setRooms([]);setRoomId('');setRoomData(null);return;}
     initialize();
-  }, [user?.uid,initialize]);
-
-  const refreshRoom = useCallback(async () => {
-    const requestedId = roomId;
-    if (!requestedId || !teacher || refreshLocks.current.has(requestedId)) return;
-    refreshLocks.current.add(requestedId);setRefreshing(true);
+  },[user,initialize]);
+  const refreshRoom = useCallback(async()=>{
+    const requested=roomId;
+    if(!requested || !teacher || refreshLocks.current.has(requested))return;
+    refreshLocks.current.add(requested);setRefreshing(true);
     try {
-      const result = await api('room',{roomId:requestedId});
-      if (currentRoom.current !== requestedId) return;
-      setRoomData(result);setPollError(null);setLastRefresh(new Date());
-      setRooms(previous => previous.map(room => room.id === requestedId ? result.room : room));
-    } catch (error) {if(currentRoom.current === requestedId) setPollError(error);}
-    finally {refreshLocks.current.delete(requestedId);if(currentRoom.current === requestedId) setRefreshing(false);}
-  }, [roomId,teacher]);
-  useEffect(() => {
-    if (!roomId || !teacher) return;
-    refreshRoom();
-    const interval = setInterval(() => {if (!document.hidden) refreshRoom();}, Math.max(5,Math.min(60,selectedRoom?.pollSeconds || 10)) * 1000);
-    const visible = () => {if (!document.hidden) refreshRoom();};
-    document.addEventListener('visibilitychange',visible);
-    return () => {clearInterval(interval);document.removeEventListener('visibilitychange',visible);};
-  }, [roomId,teacher?.uid,selectedRoom?.pollSeconds,refreshRoom]);
-  useEffect(() => {
-    if (!detailId || !roomId) {setDetailState(null);return;}
-    let active = true;
-    const requestRoomId = roomId, requestStudentId = detailId;
-    setDetailState({roomId:requestRoomId,studentId:requestStudentId,student:null,error:null});
-    api('studentDetail',{roomId:requestRoomId,studentId:requestStudentId}).then(result => {
-      if (active) setDetailState({roomId:requestRoomId,studentId:requestStudentId,student:result.student,error:null});
-    }).catch(error => {
-      if (active) setDetailState({roomId:requestRoomId,studentId:requestStudentId,student:null,error});
-    });
-    return () => {active=false;};
-  }, [roomId,detailId,detailRefresh]);
-  useEffect(() => {
-    let cancelled = false;
-    setQrData('');
-    if (joinUrl) QRCode.toDataURL(joinUrl,{width:360,margin:3,color:{dark:'#36215b',light:'#ffffff'}}).then(data => {if(!cancelled) setQrData(data);}).catch(error => notify(error.message,'error'));
-    return () => {cancelled = true;};
-  }, [joinUrl]);
-  useEffect(() => {
-    const escape = event => {if (event.key === 'Escape') {setQrOpen(false);setDetailId('');setRecovery(null);}};
-    window.addEventListener('keydown',escape);
-    return () => window.removeEventListener('keydown',escape);
-  }, []);
-
-  useEffect(() => {
-    if (!qrOpen && !detailId) return;
-    const dialog = document.querySelector('[role="dialog"]');
-    const previous = document.activeElement;
-    const oldOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const focusables = () => Array.from(dialog?.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [tabindex="0"]') || []);
-    focusables()[0]?.focus();
-    const trap = event => {
-      if (event.key !== 'Tab') return;
-      const items = focusables();
-      const first = items[0], last = items[items.length - 1];
-      if (!first) {event.preventDefault();return;}
-      if (event.shiftKey && document.activeElement === first) {event.preventDefault();last.focus();}
-      else if (!event.shiftKey && document.activeElement === last) {event.preventDefault();first.focus();}
+      const result=await api('room',{roomId:requested});
+      if(currentRoom.current!==requested)return;
+      setRoomData(result);setRoomError(null);setLastRefresh(Date.now());
+      setRooms(previous=>previous.map(room=>room.id===requested?result.room:room));
+      if(result.storagePersistent===false)setStorageWarning(true);
+    } catch(error) {if(currentRoom.current===requested)setRoomError(error);}
+    finally {refreshLocks.current.delete(requested);if(currentRoom.current===requested)setRefreshing(false);}
+  },[roomId,teacher]);
+  useEffect(()=>{refreshRoom();},[refreshRoom]);
+  useEffect(()=>{
+    if(!user)return;
+    const changed=event=>{
+      const relevant=demo ? event.key==='gsm-local-demo-v1' : event.key==='gsm-teacher-local-v2';
+      if(relevant){loadRooms().then(()=>refreshRoom()).catch(setRoomError);setDetailRefresh(value=>value+1);}
     };
-    dialog?.addEventListener('keydown',trap);
-    return () => {dialog?.removeEventListener('keydown',trap);document.body.style.overflow=oldOverflow;previous?.focus?.();};
-  }, [qrOpen,detailId]);
+    window.addEventListener('storage',changed);
+    const interval=demo ? setInterval(()=>{if(!document.hidden)refreshRoom();},5000) : null;
+    return ()=>{window.removeEventListener('storage',changed);if(interval)clearInterval(interval);};
+  },[user,demo,loadRooms,refreshRoom]);
+  useEffect(()=>{
+    const ended=()=>{setUser(null);setTeacher(null);setRooms([]);setRoomId('');setRoomData(null);setDetailId('');setApiKey('');};
+    window.addEventListener('gsm-teacher-session-ended',ended);
+    return ()=>window.removeEventListener('gsm-teacher-session-ended',ended);
+  },[demo]);
+  useEffect(()=>{
+    if(!user)return;
+    const check=()=>{if(!document.hidden)getTeacherSession().catch(error=>{if(error.code==='AUTH'){setUser(null);setTeacher(null);setDetailId('');setInitError(error);}});};
+    window.addEventListener('focus',check);
+    const interval=setInterval(check,60000);
+    return ()=>{window.removeEventListener('focus',check);clearInterval(interval);};
+  },[demo,user]);
+  useEffect(()=>{
+    if(!roomId || !detailId){setDetailState(null);return;}
+    let active=true;
+    setDetailState({roomId,studentId:detailId,student:null,error:null});
+    api('studentDetail',{roomId,studentId:detailId}).then(result=>{if(active)setDetailState({roomId,studentId:detailId,student:result.student,error:null});}).catch(error=>{if(active)setDetailState({roomId,studentId:detailId,error});});
+    return ()=>{active=false;};
+  },[roomId,detailId,detailRefresh]);
+  useEffect(()=>{
+    let active=true;setQrData('');
+    if(joinUrl)QRCode.toDataURL(joinUrl,{width:420,margin:3,errorCorrectionLevel:'L',color:{dark:'#36215b',light:'#ffffff'}}).then(value=>{if(active)setQrData(value);}).catch(error=>notify(error.message,'error'));
+    return ()=>{active=false;};
+  },[joinUrl]);
+  useEffect(()=>{
+    if(!qrOpen && !detailId)return;
+    const dialog=document.querySelector('[role="dialog"]');
+    const previous=document.activeElement,oldOverflow=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    const items=()=>Array.from(dialog?.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled)') || []);
+    items()[0]?.focus();
+    const keyboard=event=>{
+      if(event.key==='Escape'){setQrOpen(false);setDetailId('');}
+      if(event.key!=='Tab')return;
+      const all=items(),first=all[0],last=all.at(-1);
+      if(!first){event.preventDefault();return;}
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+    };
+    dialog?.addEventListener('keydown',keyboard);
+    return ()=>{dialog?.removeEventListener('keydown',keyboard);document.body.style.overflow=oldOverflow;previous?.focus?.();};
+  },[qrOpen,detailId]);
 
-  async function login() {
-    setBusy('login');setInitError(null);
-    try {await signInTeacher();} catch(error) {setInitError(error);} finally {setBusy('');}
+  async function login(event) {
+    event.preventDefault();setBusy('login');setInitError(null);
+    try {const result=await teacherLogin(password);setPassword('');setUser(result.teacher);}
+    catch(error){setInitError(error);}finally{setBusy('');}
   }
   async function logout() {
-    try {await signOutUser();setTeacher(null);setApiKey('');setApiResult(null);setInitError(null);} catch(error) {notify(errorLabel(error),'error');}
+    try {await teacherLogout();if(demo){window.location.assign('/teacher');return;}setUser(null);setTeacher(null);setApiKey('');setApiResult(null);setDetailId('');setInitError(null);}
+    catch(error){notify(errorLabel(error),'error');}
   }
   async function checkHealth() {
-    setBusy('health');setHealthError(null);setHealth(null);
-    try {setHealth(await api('health'));} catch(error) {setHealthError(error);} finally {setBusy('');}
+    setBusy('health');setHealth(null);setHealthError(null);
+    try{setHealth(await api('health'));}catch(error){setHealthError(error);}finally{setBusy('');}
   }
   async function saveKey(event) {
     event.preventDefault();setBusy('key');setApiError(null);setApiResult(null);
-    try {
-      await api('saveApiKey',{apiKey:apiKey.trim(),model:model.trim()});
-      setApiKey('');await loadTeacher();notify('API 키를 저장했습니다. 연결 확인을 눌러 주세요.','success');
-    } catch(error) {setApiError(error);} finally {setBusy('');}
+    try{const result=await api('saveApiKey',{apiKey:apiKey.trim(),model:model.trim()});rememberStorage(result);setApiKey('');await loadTeacher();await loadRooms();await refreshRoom();notify('암호화한 AI 이용 설정을 이 브라우저에 저장했습니다. 새 초대 링크를 공유하세요.','success');}
+    catch(error){setApiError(error);}finally{setBusy('');}
   }
   async function testApi() {
     setBusy('test');setApiError(null);setApiResult(null);
-    try {const result = await api('testApi');setApiResult(result);await loadTeacher();notify('AI 연결을 확인했습니다.','success');}
-    catch(error) {setApiError(error);} finally {setBusy('');}
+    try{const result=await api('testApi');setApiResult(result);await loadTeacher();notify('AI 연결을 확인했습니다.','success');}
+    catch(error){setApiError(error);}finally{setBusy('');}
   }
   async function createRoom(event) {
     event.preventDefault();setBusy('create');
-    try {const result = await api('createRoom',{name:roomName.trim(),pollSeconds:Number(pollSeconds)});await loadRooms();setRoomId(result.room.id);setRoomName('');notify('새 반을 만들었습니다. 학생에게 참여 링크를 공유해 주세요.','success');}
-    catch(error) {notify(errorLabel(error),'error');} finally {setBusy('');}
+    try{const result=await api('createRoom',{name:roomName.trim()});rememberStorage(result);await loadRooms();setRoomId(result.room.id);setRoomName('');setDetailId('');notify('이 브라우저에 새 반을 만들었습니다. 링크나 QR을 학생에게 공유하세요.','success');}
+    catch(error){notify(errorLabel(error),'error');}finally{setBusy('');}
   }
-  async function changeInterval(value) {
-    setBusy('interval');
+  async function createDemoClass() {
+    setBusy('create-demo');
+    try{const result=await api('createDemoRoom');rememberStorage(result);await loadRooms();setRoomId(result.room.id);setDetailId('');notify('가상 반과 예시 학생 3명을 이 브라우저에 준비했습니다.','success');}
+    catch(error){notify(errorLabel(error),'error');}finally{setBusy('');}
+  }
+  async function resetLocalDemo() {
+    if(!window.confirm('가상 반의 체험 기록을 처음 상태로 되돌릴까요?'))return;
+    setBusy('reset-demo');
+    try{await api('demoReset');setDetailId('');await loadRooms();await refreshRoom();notify('가상학생 1~3을 초기화했습니다.','success');}
+    catch(error){notify(errorLabel(error),'error');}finally{setBusy('');}
+  }
+  async function changeScenario(studentId,value) {
+    setBusy('scenario');
+    try{await api('demoSetScenario',{studentId,stage:Number(value)});await refreshRoom();setDetailRefresh(index=>index+1);}
+    catch(error){notify(errorLabel(error),'error');}finally{setBusy('');}
+  }
+  function demoStudentUrl(student) {const index=sortedStudents.findIndex(item=>item.id===student.id);return `/student?demo=1&student=demo-student-${Math.max(1,index+1)}`;}
+  async function importFiles(event) {
+    const files=Array.from(event.target.files || []);event.target.value='';
+    if(!files.length)return;
+    if(files.length>20){notify('학습 파일은 한 번에 20개까지 가져올 수 있습니다.','error');return;}
+    setBusy('import');setImportReport(null);setImportErrors([]);
+    const errors=[],submissions=[],submissionSources=[];
     try {
-      await api('updateRoom',{roomId,pollSeconds:Number(value)});
-      await refreshRoom();notify('현황 갱신 간격을 변경했습니다.','success');
-    } catch(error) {notify(errorLabel(error),'error');} finally {setBusy('');}
+      for(const file of files){
+        if(file.size>2*1024*1024){errors.push(`${file.name}: 2MB 이하 파일을 선택해 주세요.`);continue;}
+        try{const text=await file.text();const parsed=/\.csv$/i.test(file.name)?parseSubmissionCsv(text):[JSON.parse(text)];submissions.push(...parsed);submissionSources.push(...parsed.map(()=>file.name));}catch(error){errors.push(`${file.name}: ${error.message || '학습 파일을 읽지 못했습니다.'}`);}
+      }
+      if(submissions.length){
+        const report={imported:0,updated:0,skipped:0,conflicts:0,errors:[],roomId:'',storagePersistent:true};
+        for(let offset=0;offset<submissions.length;offset+=20){
+          const result=await api('importSubmissions',{submissions:submissions.slice(offset,offset+20)});
+          rememberStorage(result);
+          for(const field of ['imported','updated','skipped','conflicts'])report[field]+=count(result[field]);
+          if(result.roomId)report.roomId=result.roomId;
+          if(result.storagePersistent===false)report.storagePersistent=false;
+          for(const issue of result.errors || []){
+            const indexed={...issue,index:offset+(Number.isInteger(issue.index)?issue.index:0)};
+            report.errors.push(indexed);
+            errors.push(`${submissionSources[indexed.index] || '학습 파일'}: ${issue.message || '내용을 확인해 주세요.'}`);
+          }
+          setImportReport({...report,errors:[...report.errors]});
+        }
+        const list=await loadRooms();const next=report.roomId || roomId || list[0]?.id || '';
+        setRoomId(next);setDetailId('');setDetailRefresh(value=>value+1);
+        if(next===currentRoom.current)await refreshRoom();
+        notify(`새 기록 ${report.imported}개와 갱신 ${report.updated}개를 반영했습니다.`,report.imported+report.updated>0?'success':'info');
+      }
+    } catch(error){errors.push(errorLabel(error));}
+    finally{setImportErrors(errors);setBusy('');}
   }
-  async function toggleRoom() {
-    if (selectedRoom.open && !window.confirm('수업 활동을 마감할까요? 학생의 신규 참여와 기존 학생의 가사 수정·문법 퀴즈·AI 활동이 모두 중지됩니다. 다시 열면 학습을 이어갈 수 있습니다.')) return;
-    setBusy('toggle');
-    try {await api('toggleRoom',{roomId,open:!selectedRoom.open});await refreshRoom();notify(selectedRoom.open ? '수업 활동을 마감했습니다. 학생 참여와 수정이 중지됩니다.' : '수업 활동을 다시 열었습니다. 학생이 학습을 이어갈 수 있습니다.','success');}
-    catch(error) {notify(errorLabel(error),'error');} finally {setBusy('');}
-  }
-  async function resetRecovery(student) {
-    if(!window.confirm(`${student.name} 학생의 복원 코드를 재발급할까요? 이전 코드는 사용할 수 없습니다. 새 코드는 해당 학생에게만 알려 주세요.`)) return;
-    setBusy('recovery');
-    try {const result = await api('resetRecovery',{roomId,studentId:student.id});setRecovery({name:student.name,code:result.recoveryCode});}
-    catch(error) {notify(errorLabel(error),'error');} finally {setBusy('');}
-  }
-  async function copy(value,label='내용') {
-    try {await copyText(value);notify(`${label}을 복사했습니다.`,'success');} catch(error) {notify('복사하지 못했습니다. 표시된 내용을 직접 선택해 주세요.','error');}
-  }
-  function downloadQr() {
-    const link = document.createElement('a');link.href=qrData;link.download=`${safeFilename(selectedRoom.name)}_참여QR.png`;link.click();
-  }
-  async function exportPng() {
-    try {await downloadStagePng(dashboardRef.current,`${safeFilename(selectedRoom.name)}_학습현황.png`);notify('학습 현황 이미지를 저장했습니다.','success');}
-    catch(error) {notify(errorLabel(error),'error');}
-  }
+  async function copy(value,label='내용') {try{await copyText(value);notify(`${label}을 복사했습니다.`,'success');}catch{notify('복사하지 못했습니다. 표시된 내용을 직접 선택해 주세요.','error');}}
+  function downloadQr(){const a=document.createElement('a');a.href=qrData;a.download=`${safeFilename(selectedRoom.name)}_수업QR.png`;a.click();}
+  async function exportPng(){try{await downloadStagePng(dashboardRef.current,`${safeFilename(selectedRoom.name)}_학생결과.png`);notify('학생 결과 이미지를 저장했습니다.','success');}catch(error){notify(errorLabel(error),'error');}}
+  async function exportStudentPng(){if(!detail)return;try{await downloadStagePng(detailRef.current,`${safeFilename(detail.number)}_${safeFilename(detail.name)}_학생결과.png`);notify('학생 결과 이미지를 저장했습니다.','success');}catch(error){notify(errorLabel(error),'error');}}
   async function exportCsv() {
-    if (!selectedRoom || busy) return;
-    const exportRoom = {...selectedRoom};
-    setBusy('export');setExportProgress(0);
-    try {
-      const allStudents = [];
-      const seenCursors = new Set();
-      let cursor;
-      do {
-        if (currentRoom.current !== exportRoom.id) throw new Error('반이 변경되어 CSV 저장을 중지했습니다. 현재 반에서 다시 다운로드해 주세요.');
-        const result = await api('exportStudents',{roomId:exportRoom.id,...(cursor ? {cursor} : {})});
-        if (currentRoom.current !== exportRoom.id) throw new Error('반이 변경되어 CSV 저장을 중지했습니다. 현재 반에서 다시 다운로드해 주세요.');
-        allStudents.push(...(result.students || []));
-        setExportProgress(allStudents.length);
-        cursor = result.nextCursor || null;
-        if (cursor && seenCursors.has(cursor)) throw new Error('결과 페이지를 불러오지 못했습니다. 다시 다운로드해 주세요.');
-        if (cursor) seenCursors.add(cursor);
-      } while (cursor);
-      const uniqueStudents = [...new Map(allStudents.map(student => [student.id,student])).values()];
-      uniqueStudents.sort((a,b) => String(a.number).localeCompare(String(b.number),'ko',{numeric:true}) || a.name.localeCompare(b.name,'ko'));
-      downloadCsv(csvData(exportRoom,uniqueStudents,grammarNames),`${safeFilename(exportRoom.name)}_학생결과.csv`);
-      notify(`${uniqueStudents.length}명의 학생 결과 CSV를 저장했습니다.`,'success');
-    } catch(error) {notify(errorLabel(error),'error');}
-    finally {setBusy('');setExportProgress(0);}
+    if(!selectedRoom||busy)return;
+    const room={...selectedRoom};setBusy('export');setExportProgress(0);
+    try{
+      const all=[],seen=new Set();let cursor;
+      do{
+        if(currentRoom.current!==room.id)throw new Error('선택한 반이 바뀌었습니다. 현재 반에서 다시 저장해 주세요.');
+        const result=await api('exportStudents',{roomId:room.id,...(cursor?{cursor}:{})});all.push(...(result.students||[]));setExportProgress(all.length);cursor=result.nextCursor || null;
+        if(cursor&&seen.has(cursor))throw new Error('결과 목록을 읽지 못했습니다. 다시 시도해 주세요.');if(cursor)seen.add(cursor);
+      }while(cursor);
+      if(currentRoom.current!==room.id)throw new Error('선택한 반이 바뀌었습니다. 현재 반에서 다시 저장해 주세요.');
+      const unique=[...new Map(all.map(student=>[student.id,student])).values()].sort((a,b)=>String(a.number).localeCompare(String(b.number),'ko',{numeric:true}));
+      if(!unique.length)throw new Error('내려받을 학생 기록이 없습니다.');const blocks=unique.map(student=>submissionCsvRows({format:'grammar-song-maker-submission',version:2,exportedAt:Date.now(),room,student}));downloadCsv([blocks[0][0],...blocks.flatMap(block=>block.slice(1))],`${safeFilename(room.name)}_학생결과.csv`);notify(`${unique.length}명의 결과 CSV를 저장했습니다.`,'success');
+    }catch(error){notify(errorLabel(error),'error');}finally{setBusy('');setExportProgress(0);}
   }
 
-  const diagnostics = <div className="stack">
-    <button className="btn ghost" onClick={checkHealth} disabled={Boolean(busy)}>{busy === 'health' ? '사이트 연결 확인 중…' : '사이트·서버 설정 진단'}</button>
-    {health && <div className={`notice ${health.configured ? 'success' : 'error'}`} role="status">사이트 응답을 받았습니다. {health.message || (health.configured === false ? '서버 환경 변수를 확인해 주세요.' : '아래 API 연결 확인에서 AI 상태를 따로 점검하세요.')}<p className="small">이 진단은 서버 설정을 확인합니다. 실제 저장소 접근은 로그인과 반 조회 결과로 확인할 수 있습니다.</p></div>}
-    <DiagnosticError error={healthError}/>
-  </div>;
+  const diagnostics=<div className="stack"><button className="btn ghost" onClick={checkHealth} disabled={Boolean(busy)}>{busy==='health'?'확인 중…':'사이트·서버 설정 진단'}</button>{health&&<div className={`notice ${health.configured?'success':'error'}`} role="status">{health.message || '서버 응답을 확인했습니다.'}</div>}<DiagnosticError error={healthError}/></div>;
+  if(!authReady || initializing&&!teacher)return <main className="login-shell"><div className="card stack"><span className="eyebrow">TEACHER WORKSPACE</span><h1>교사 화면을 준비하고 있어요.</h1><p className="muted" role="status">비밀번호 로그인 상태를 확인하고 있습니다.</p></div></main>;
+  if(!user || !teacher)return <main className="login-shell"><section className="card login-card stack"><span className="eyebrow">TEACHER WORKSPACE</span><h1>교사 대시보드</h1><p className="muted">교사 비밀번호를 입력하고 수업과 학생 결과를 관리하세요.</p><DiagnosticError error={initError}/>{user?<div className="row"><button className="btn primary" onClick={initialize} disabled={initializing}>다시 불러오기</button><button className="btn ghost" onClick={logout}>로그아웃</button></div>:<form className="stack" onSubmit={login}><label className="field">교사 비밀번호<input type="password" autoComplete="current-password" value={password} onChange={event=>setPassword(event.target.value)} maxLength={200} required placeholder="교사 비밀번호"/></label><button className="btn primary" disabled={Boolean(busy)||!password}>{busy==='login'?'확인 중…':'교사 대시보드 열기'}</button></form>}<p className="small muted">초기 비밀번호: <strong>00000000</strong></p><p className="small muted">비밀번호를 바꾸려면 Vercel의 <code>TEACHER_PASSWORD</code> 환경변수를 변경한 뒤 다시 배포하세요.</p><a className="btn ghost demo-preview-link" href="/teacher?demo=1">가상 반 체험하기</a>{!demo&&diagnostics}</section></main>;
 
-  if (!authReady || initializing && !teacher) return <main className="login-shell"><div className="card stack"><span className="eyebrow">TEACHER WORKSPACE</span><h1>교실을 불러오고 있어요.</h1><p className="muted" role="status">로그인과 수업 정보를 확인하고 있습니다.</p></div></main>;
-  if (!user || !teacher) return <main className="login-shell"><section className="card login-card stack">
-    <span className="eyebrow">TEACHER WORKSPACE</span><h1>우리 반의 이야기가<br/>노래가 되는 곳.</h1>
-    <p className="muted">Google 계정으로 로그인하고 반을 개설하세요.<br/>학생의 작사 과정과 문법 학습을 한눈에 확인할 수 있어요.</p>
-    {!configured && <div className="notice error" role="alert">Firebase 연결 설정이 필요합니다. 배포 안내의 웹 앱 환경 변수를 입력한 뒤 다시 배포해 주세요.</div>}
+  return <div className="teacher-shell"><aside className="sidebar stack" aria-label="교사용 수업 관리"><div><span className="eyebrow">MY CLASSROOM</span><h2>수업 대시보드</h2><p className="muted small">{demo?'가상 반 체험':'비밀번호 로그인 · 이 기기의 기록'}</p></div><div className="sidebar-rooms stack"><span className="field-label">이 기기에 보관한 반</span>{rooms.length===0&&<p className="small muted">새 반을 만들거나 학생 파일을 가져오세요.</p>}{rooms.map(room=><button key={room.id} className={`room-nav ${room.id===roomId?'active':''}`} onClick={()=>{setRoomId(room.id);setSearch('');setDetailId('');}}><span>{room.name}</span><span className="small muted">{room.isDemo?'예시':room.code || '학습 기록'}</span></button>)}</div>{!demo&&<form className="stack create-room-form" onSubmit={createRoom}><h3>새 반 준비</h3><label className="field">반 이름<input required maxLength={60} value={roomName} onChange={event=>setRoomName(event.target.value)} placeholder="예: 3학년 4반"/></label><button className="btn primary" disabled={Boolean(busy)||!roomName.trim()}>+ 새 반 만들기</button></form>}<div className="stack demo-actions">{demo?<><button className="btn ghost" onClick={resetLocalDemo} disabled={Boolean(busy)}>가상 반 초기화</button><a className="btn ghost" href="/teacher">일반 교사 화면으로</a></>:<><a className="btn ghost" href="/teacher?demo=1">가상 반 체험하기</a><button className="btn ghost" onClick={createDemoClass} disabled={Boolean(busy)}>이 기기에 가상 반 만들기</button></>}</div><button className="btn ghost" onClick={logout}>{demo?'체험 종료':'로그아웃'}</button></aside>
+  <main className="dashboard-main stack"><header className="row dashboard-heading"><div><span className="eyebrow">GRAMMAR SONG MAKER</span><h1>{selectedRoom?.name || '수업을 준비해 보세요'}</h1><p className="muted">학생의 이야기를 모아, 한 곡의 성장을 확인해요.</p></div><span className="badge">교사 모드</span></header>
+    <section className={`notice ${demo?'demo-banner':''}`}><strong>{demo?'가상 반 체험 중':'학생 기록은 각 기기에 저장됩니다.'}</strong><p>{demo?'이 브라우저의 가상학생 3명으로 화면을 둘러봅니다. 실제 AI 요청은 보내지 않습니다.':'실시간 조회 대신 학생이 제출한 CSV·학습 파일(.json)을 가져와 확인합니다. 학생의 휴대전화와 교사 PC 기록은 자동으로 공유되지 않습니다.'}</p>{demo&&<button className="btn ghost" onClick={resetLocalDemo} disabled={Boolean(busy)}>가상 반 처음으로</button>}</section>
+    {storageWarning&&<div className="notice error" role="alert">이 브라우저에서 영구 저장을 사용할 수 없습니다. 화면을 닫기 전에 원본 제출 파일과 CSV·PNG를 보관하세요.</div>}
     <DiagnosticError error={initError}/>
-    {user ? <div className="row"><button className="btn primary" onClick={initialize} disabled={initializing}>로그인 권한 다시 확인</button><button className="btn ghost" onClick={logout}>현재 계정 로그아웃</button></div> : <button className="btn primary google-login" onClick={login} disabled={!configured || Boolean(busy)}><span className="google-mark" aria-hidden="true">G</span>{busy === 'login' ? 'Google 로그인 중…' : 'Google 계정으로 교사 로그인'}</button>}
-    <p className="small muted">교사 계정만 수업 관리 화면에 접근할 수 있습니다.</p>{diagnostics}
-  </section></main>;
-
-  return <div className="teacher-shell">
-    <aside className="sidebar stack" aria-label="교사용 수업 관리">
-      <div><span className="eyebrow">MY CLASSROOM</span><h2>수업 대시보드</h2><p className="muted small account-email">{teacher.email || user.email}</p></div>
-      <div className="sidebar-rooms stack"><span className="field-label">내가 만든 반</span>
-        {rooms.length === 0 && <p className="small muted">첫 번째 반을 개설해 보세요.</p>}
-        {rooms.map(room => <button key={room.id} className={`room-nav ${room.id === roomId ? 'active' : ''}`} onClick={() => {setRoomId(room.id);setSearch('');setDetailId('');setRecovery(null);}}><span>{room.name}</span><span className="small muted">{room.open ? '활동 중' : '활동 마감'} · {room.code}</span></button>)}
-      </div>
-      <form onSubmit={createRoom} className="stack create-room-form"><h3>새 반 개설</h3>
-        <label className="field">반 이름<input required maxLength={60} value={roomName} onChange={event => setRoomName(event.target.value)} placeholder="예: 3학년 4반"/></label>
-        <label className="field">현황 갱신 간격<select value={pollSeconds} onChange={event => setPollSeconds(event.target.value)}><option value={5}>5초</option><option value={10}>10초</option><option value={15}>15초</option><option value={30}>30초</option><option value={60}>60초</option></select></label>
-        <button className="btn primary" disabled={Boolean(busy) || !roomName.trim()}>{busy === 'create' ? '반 만드는 중…' : '+ 새 반 만들기'}</button>
-      </form>
-      <button className="btn ghost" onClick={logout}>로그아웃</button>
-    </aside>
-
-    <main className="dashboard-main stack">
-      <header className="row dashboard-heading"><div><span className="eyebrow">GRAMMAR SONG MAKER</span><h1>{selectedRoom?.name || '첫 수업을 준비해 보세요'}</h1><p className="muted">학생의 생각에서 시작해, 문법을 담은 한 곡으로.</p></div><span className="badge">교사 모드</span></header>
-      <DiagnosticError error={initError}/>
-      <details className="card api-settings" open={!teacher.hasApiKey}>
-        <summary><span>AI 연결 설정</span><span className={`badge ${apiResult ? 'success' : ''}`}>{apiResult ? '연결 확인 완료' : teacher.hasApiKey ? 'API 키 저장됨' : 'API 키 등록 필요'}</span></summary>
-        <div className="stack settings-content"><p className="muted small">본인의 Google AI Studio API 키를 등록하세요. 학생의 AI 요청에는 해당 반 교사의 키를 사용하며, 키는 학생 화면에 표시되지 않습니다.</p>
-          <form className="api-key-form grid" onSubmit={saveKey}>
-            <label className="field">Gemini API 키<input type="password" autoComplete="off" spellCheck="false" required value={apiKey} onChange={event => setApiKey(event.target.value)} placeholder={teacher.hasApiKey ? '교체할 새 API 키' : 'API 키를 입력하세요'}/></label>
-            <label className="field">모델 이름<input required spellCheck="false" value={model} onChange={event => setModel(event.target.value)} maxLength={100} placeholder="gemini-2.5-flash"/></label>
-            <div className="row"><button className="btn primary" disabled={Boolean(busy) || !apiKey.trim()}>{busy === 'key' ? '저장 중…' : '키 저장'}</button><button type="button" className="btn ghost" onClick={testApi} disabled={Boolean(busy) || !teacher.hasApiKey}>{busy === 'test' ? 'AI 응답 확인 중…' : 'API 연결 확인'}</button></div>
-          </form>
-          {apiResult && <div className="notice success" role="status">AI가 정상 응답했습니다. 모델: {apiResult.model || teacher.model || model}</div>}
-          <DiagnosticError error={apiError}/>
-          <p className="small muted">키를 저장한 뒤 연결을 확인하세요. 모델을 변경하려면 API 키와 함께 다시 저장하세요. 키·사용량·모델 오류는 사이트 연결 오류와 별도로 표시됩니다.</p>
-          {diagnostics}
-        </div>
-      </details>
-
-      {selectedRoom ? <>
-        <section className="card invite-card split" aria-label="학생 초대">
-          <div className="stack"><div className="row"><h2>우리 반에 초대하기</h2><span className={`badge ${selectedRoom.open ? 'success' : ''}`}>{selectedRoom.open ? '활동 중' : '수업 활동 마감'}</span></div>
-            <p className="muted">학생은 Google 로그인 없이 참여합니다. 새 기기에서는 참여 코드와 개인 복원 코드로 이어서 학습할 수 있어요.</p>{!selectedRoom.open && <p className="notice">수업이 마감되어 학생 참여·수정·퀴즈·AI 활동이 중지되어 있습니다. 수업 활동을 다시 열면 학습을 이어갈 수 있습니다.</p>}
-            <div className="row"><span className="invite-code" aria-label={`참여 코드 ${selectedRoom.code}`}>{selectedRoom.code}</span><button className="btn ghost" onClick={() => copy(selectedRoom.code,'참여 코드')}>코드 복사</button></div>
-            <label className="field">학생 참여 링크<div className="row"><input readOnly value={joinUrl} onFocus={event => event.target.select()} aria-label="학생 참여 링크"/><button className="btn ghost" onClick={() => copy(joinUrl,'참여 링크')}>링크 복사</button></div></label>
-            <div className="row"><button className="btn ghost" onClick={downloadQr} disabled={!qrData}>QR PNG 저장</button><button className="btn ghost" onClick={toggleRoom} disabled={Boolean(busy)}>{selectedRoom.open ? '수업 활동 마감' : '수업 활동 다시 열기'}</button></div>
-          </div>
-          <button className="qr-button" onClick={() => setQrOpen(true)} disabled={!qrData} aria-label="학생 참여 QR 코드 크게 보기">{qrData ? <img className="qr-code" src={qrData} width="180" height="180" alt={`${selectedRoom.name} 참여 QR 코드`}/> : <span>QR 준비 중…</span>}<span className="small muted">클릭하거나 커서를 올려 확대</span></button>
-        </section>
-
-        <section className="stack" ref={dashboardRef} aria-label="학생 학습 현황">
-          <div className="stat-grid"><article className="card stat-card"><span className="muted">참여 학생</span><strong>{students.length}<small>명</small></strong></article><article className="card stat-card"><span className="muted">최근 접속</span><strong>{students.filter(online).length}<small>명</small></strong></article><article className="card stat-card"><span className="muted">제출 완료</span><strong>{students.filter(student => student.stage === 6).length}<small>명</small></strong></article><article className="card stat-card"><span className="muted">복습 진행 중</span><strong>{students.filter(student => student.stage === 3).length}<small>명</small></strong></article></div>
-          <section className="card stack"><div className="row section-heading"><div><h2>학생별 진행 상황</h2><p className="small muted" role="status">{selectedRoom.pollSeconds || 10}초 간격 갱신 · 마지막 수신 {formatTime(lastRefresh)}{refreshing ? ' · 갱신 중…' : ''}</p></div><div className="row" data-no-export><button className="btn ghost" onClick={refreshRoom} disabled={refreshing}>새로고침</button><button className="btn ghost" onClick={exportPng}>현황 PNG</button><button className="btn primary" onClick={exportCsv} disabled={!students.length || Boolean(busy)}>{busy === 'export' ? `CSV 준비 중 · ${exportProgress}명` : '결과 CSV 다운로드'}</button></div></div>
-            <DiagnosticError error={pollError}/>{pollError && <p className="small error-text">갱신에 실패해 마지막으로 받은 현황을 표시하고 있습니다.</p>}
-            <div className="row" data-no-export><label className="field search-field">학생 찾기<input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="학번 또는 이름"/></label><label className="field">현황 갱신 간격<select value={selectedRoom.pollSeconds || 10} disabled={Boolean(busy)} onChange={event => changeInterval(event.target.value)}>{[5,10,15,30,60].map(value => <option key={value} value={value}>{value}초</option>)}</select></label></div>
-            {students.length === 0 ? <div className="empty-state"><h3>아직 참여한 학생이 없어요.</h3><p className="muted">위 QR 코드나 참여 링크를 공유하면 이곳에 학습 현황이 표시됩니다.</p></div> : <div className="table-wrap"><table className="data-table"><thead><tr><th scope="col">학생</th><th scope="col">현재 단계</th><th scope="col">문법 복습</th><th scope="col">접속</th><th scope="col">마지막 저장</th><th scope="col">결과</th></tr></thead><tbody>{filteredStudents.map(student => {
-              const selected = student.selectedGrammar || [];
-              const passed = selected.filter(id => student.quizResults?.[id]?.passed).length;
-              return <tr key={student.id}><td><strong>{student.name}</strong><span className="table-secondary">{student.number}</span></td><td><span className={`badge ${student.stage === 6 ? 'success' : ''}`}>{student.stage + 1}. {STAGES[student.stage] || STAGES[0]}</span><div className="progress mini" role="progressbar" aria-label={`${student.name} 학생 진행률`} aria-valuemin={0} aria-valuemax={6} aria-valuenow={student.stage}><span style={{width:`${student.stage / 6 * 100}%`}}/></div></td><td>{selected.length ? `${passed} / ${selected.length}개 통과` : '선택 전'}</td><td><span className={`status-dot ${online(student) ? 'online' : ''}`}/>{online(student) ? '최근 접속' : '접속 대기'}</td><td className="small muted">{formatTime(student.updatedAt)}</td><td><button className="btn ghost small" onClick={() => {setDetailId(student.id);setRecovery(null);}}>상세 보기</button></td></tr>;
-            })}</tbody></table>{filteredStudents.length === 0 && <p className="muted empty-state">검색 결과가 없습니다.</p>}</div>}
-            <p className="small muted">접속 표시는 최근 65초 안의 학습 신호를 기준으로 합니다. 모바일의 화면 잠금·백그라운드 상태에서는 갱신이 늦을 수 있습니다.</p>
-          </section>
-        </section>
-      </> : <section className="card empty-state"><span className="eyebrow">START A CLASS</span><h2>왼쪽에서 새 반을 개설해 주세요.</h2><p className="muted">API 키를 등록하고 반을 만든 뒤 학생에게 QR 코드를 공유하세요.</p></section>}
-      <p className="small muted dashboard-footnote">학생 결과는 UTF-8 CSV로 저장됩니다. Excel에서 한글을 확인할 수 있으며 여러 줄 가사도 하나의 셀로 내보냅니다.</p>
-    </main>
-
-    {qrOpen && <div className="dialog-overlay" onClick={() => setQrOpen(false)}><section className="dialog qr-dialog card stack" role="dialog" aria-modal="true" aria-labelledby="qr-title" onClick={event => event.stopPropagation()}><div className="row section-heading"><h2 id="qr-title">{selectedRoom.name}에 참여하세요</h2><button className="btn ghost" onClick={() => setQrOpen(false)} aria-label="QR 창 닫기">닫기</button></div><img src={qrData} className="qr-large" alt="학생 참여 QR 코드"/><strong className="invite-code">{selectedRoom.code}</strong><p className="small muted">휴대폰 카메라로 QR 코드를 스캔해 주세요.</p><button className="btn primary" onClick={downloadQr}>QR PNG 저장</button></section></div>}
-    {detail && <div className="dialog-overlay" onClick={() => {setDetailId('');setRecovery(null);}}><section className="dialog student-detail card stack" role="dialog" aria-modal="true" aria-labelledby="detail-title" onClick={event => event.stopPropagation()}><div className="row section-heading"><div><span className="eyebrow">STUDENT WORK</span><h2 id="detail-title">{detail.number} {detail.name}</h2></div><button className="btn ghost" onClick={() => {setDetailId('');setRecovery(null);}}>닫기</button></div><span className="badge">{STAGES[detail.stage]}</span>
-      <div className="row"><button className="btn ghost" onClick={() => setDetailRefresh(value => value+1)}>학생 결과 새로고침</button></div>
-      <DiagnosticError error={detailError}/>
-      {!fullDetailReady && !detailError && <p className="notice" role="status">학생의 가사와 대화를 불러오고 있습니다.</p>}
-      <div><h3>주제</h3><p className="preserve-lines">{detail.theme || '아직 작성하지 않았습니다.'}</p></div>
-      <div><h3>선택 문법과 퀴즈</h3>{(detail.selectedGrammar || []).length ? <ul className="review-list">{detail.selectedGrammar.map(id => <li key={id}>{grammarNames[id] || id} <span className="badge">{detail.quizResults?.[id] ? `${detail.quizResults[id].score}점 · ${detail.quizResults[id].passed ? '통과' : '복습 필요'} · ${detail.quizResults[id].attempts || 1}회` : '응시 전'}</span></li>)}</ul> : <p className="muted">아직 선택하지 않았습니다.</p>}</div>
-      {fullDetailReady && <>{[['한국어 1절',detail.koreanLyrics],['영어 2절',detail.englishLyrics],['곡 제목',detail.songTitle],['음악 스타일',detail.musicStyle],['최종 가사',detail.finalLyrics]].map(([title,value]) => <div key={title}><h3>{title}</h3><div className="lyrics-preview preserve-lines">{value || <span className="muted">아직 작성하지 않았습니다.</span>}</div></div>)}
-      {detail.sunoUrl && <a className="btn ghost" href={/^https:\/\/(www\.)?suno\.(com|ai)\//i.test(detail.sunoUrl) ? detail.sunoUrl : undefined} target="_blank" rel="noreferrer">Suno 작품 열기 ↗</a>}
-      {!!detail.chat?.length && <details><summary>주제 탐색 대화 보기</summary><div className="stack chat-history">{detail.chat.map((entry,index) => <p key={index} className={`chat-bubble ${entry.role === 'user' ? 'user' : 'assistant'}`}><strong>{entry.role === 'user' ? '학생' : 'AI'}</strong><br/>{entry.content}</p>)}</div></details>}
-      </>}
-      <div className="notice"><h3>새 기기에서 이어 하기</h3><p className="small">복원 코드를 잃어버린 학생에게만 새 코드를 발급하세요.</p><button className="btn ghost" onClick={() => resetRecovery(detail)} disabled={Boolean(busy)}>{busy === 'recovery' ? '발급 중…' : '개인 복원 코드 재발급'}</button>{recovery && <div className="stack recovery-result"><p>{recovery.name} 학생의 새 복원 코드</p><code className="recovery-code">{recovery.code}</code><button className="btn ghost" onClick={() => copy(recovery.code,'복원 코드')}>복원 코드 복사</button><p className="small">학생에게만 알려 주세요. 이전 코드는 사용할 수 없습니다.</p></div>}</div>
-    </section></div>}
+    {!demo&&<section className="card stack submission-import"><div className="row section-heading"><div><span className="eyebrow">COLLECT STUDENT WORK</span><h2>학생 학습 파일 가져오기</h2></div><button className="btn primary" onClick={()=>importRef.current?.click()} disabled={Boolean(busy)}>{busy==='import'?'파일 읽는 중…':'학생 CSV·학습 파일 선택'}</button></div><input ref={importRef} className="sr-only" type="file" accept=".json,.csv,application/json,text/csv" multiple onChange={importFiles}/><p className="muted">학생이 저장한 CSV 또는 학습 파일(.json)을 선택하세요. 한 번에 20개까지 가져올 수 있습니다. 같은 기록의 최신 파일을 다시 가져오면 내용을 갱신합니다.</p>{importReport&&<div className="notice success" role="status">새 기록 {count(importReport.imported)}개 · 갱신 {count(importReport.updated)}개 · 건너뜀 {count(importReport.skipped)}개{count(importReport.conflicts)>0?` · 확인 필요 ${count(importReport.conflicts)}개`:''}</div>}{importErrors.length>0&&<div className="notice error" role="alert">{importErrors.map((message,index)=><p key={index}>{message}</p>)}</div>}</section>}
+    {!demo&&<details className="card api-settings" open={!teacher.hasApiKey}><summary>AI 연결 설정 <span className="badge">{teacher.hasApiKey?'이용 설정 보관됨':'선택 사항'}</span></summary><div className="stack settings-content"><p className="muted small">Gemini API 키를 등록하면 암호화한 AI 이용 정보가 수업 링크에 포함됩니다. API 키 원문은 학생에게 표시하지 않습니다. 키를 새로 등록한 뒤에는 새 수업 링크를 공유하세요.</p><form className="api-key-form grid" onSubmit={saveKey}><label className="field">Gemini API 키<input type="password" autoComplete="off" spellCheck={false} required value={apiKey} onChange={event=>setApiKey(event.target.value)} placeholder="개인 Gemini API 키"/></label><label className="field">모델 이름<input required spellCheck={false} maxLength={100} value={model} onChange={event=>setModel(event.target.value)}/></label><div className="row"><button className="btn primary" disabled={Boolean(busy)||!apiKey.trim()}>{busy==='key'?'저장 중…':'AI 이용 설정 저장'}</button><button type="button" className="btn ghost" onClick={testApi} disabled={Boolean(busy)||!teacher.hasApiKey}>{busy==='test'?'확인 중…':'API 연결 확인'}</button></div></form>{apiResult&&<div className="notice success" role="status">AI가 응답했습니다. 모델: {apiResult.model || teacher.model}</div>}<DiagnosticError error={apiError}/>{diagnostics}</div></details>}
+    {selectedRoom?<>
+      {selectedRoom.isDemo?<section className="card stack demo-controls"><div className="row section-heading"><h2>가상 반 · 가상학생 1~3</h2><span className="badge">예시 데이터</span></div><p className="muted">주제 탐색·문법 복습·완성 결과를 확인할 수 있습니다. 실제 학생 파일과 별도로 보관합니다.</p>{!demo&&<a className="btn ghost" href="/teacher?demo=1">가상학생 화면과 단계 변경 체험하기</a>}</section>:<section className="card invite-card split" aria-label="학생 수업 링크"><div className="stack"><div className="row"><h2>학생에게 수업 안내하기</h2><span className="badge">기기별 저장</span></div><p className="muted">수업 정보가 들어 있는 링크·QR로 시작합니다. 학생은 자신의 기기에 기록을 저장하고 학습 파일을 제출합니다.</p><div><span className="small muted">활동 식별 코드</span><div className="invite-code">{selectedRoom.code}</div><small className="muted">이 짧은 코드는 반을 구분하는 표시입니다. 학생 입장에는 아래 링크·QR을 사용하세요.</small></div><label className="field">수업 링크<input readOnly value={joinUrl} onFocus={event=>event.target.select()} aria-label="학생 수업 링크"/></label><div className="row"><button className="btn ghost" onClick={()=>copy(joinUrl,'수업 링크')} disabled={!joinUrl}>링크 복사</button><button className="btn ghost" onClick={()=>copy(invitation,'수업 설정코드')} disabled={!invitation}>설정코드 복사</button><button className="btn ghost" onClick={downloadQr} disabled={!qrData}>QR PNG 저장</button></div></div><button className="qr-button" disabled={!qrData} onClick={()=>setQrOpen(true)} aria-label="수업 QR 코드 크게 보기">{qrData?<img className="qr-code" src={qrData} width="180" height="180" alt={`${selectedRoom.name} 수업 QR 코드`}/>:<span>QR 준비 중…</span>}<span className="small muted">클릭해서 확대</span></button></section>}
+      <section className="stack" ref={dashboardRef} aria-label="이 기기에 모은 학생 결과"><div className="stat-grid"><article className="card stat-card"><span>보관한 학생 기록</span><strong>{students.length}<small>명</small></strong></article><article className="card stat-card"><span>완성 단계 기록</span><strong>{students.filter(student=>student.stage===6).length}<small>명</small></strong></article><article className="card stat-card"><span>문법 복습 기록</span><strong>{students.filter(student=>student.stage===3).length}<small>명</small></strong></article><article className="card stat-card"><span>저장 방식</span><strong style={{fontSize:20}}>이 기기</strong></article></div><section className="card stack"><div className="row section-heading"><div><h2>학생별 결과 기록</h2><p className="small muted" role="status">{demo?'가상 반 예시':'이 기기에 가져온 파일 기준'} · 마지막 확인 {formatTime(lastRefresh)}{refreshing?' · 읽는 중…':''}</p></div><div className="row" data-no-export><button className="btn ghost" onClick={refreshRoom} disabled={refreshing}>기록 다시 읽기</button><button className="btn ghost" onClick={exportPng}>결과 PNG</button><button className="btn primary" onClick={exportCsv} disabled={!students.length||Boolean(busy)}>{busy==='export'?`CSV 준비 중 · ${exportProgress}명`:'결과 CSV 다운로드'}</button></div></div><DiagnosticError error={roomError}/><div className="row" data-no-export><label className="field search-field">학생 찾기<input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="학번 또는 이름"/></label></div>{!students.length?<div className="empty-state"><h3>아직 가져온 학생 기록이 없어요.</h3><p>학생에게 받은 CSV 또는 학습 파일(.json)을 위에서 가져오세요.</p></div>:<div className="table-wrap"><table className="data-table"><thead><tr><th scope="col">학생</th><th scope="col">파일의 학습 단계</th><th scope="col">문법 복습</th><th scope="col">가져온 시각</th><th scope="col">학생 저장 시각</th><th scope="col">결과</th></tr></thead><tbody>{filteredStudents.map(student=>{const selected=student.selectedGrammar||[],passed=selected.filter(id=>student.quizResults?.[id]?.passed).length;return <tr key={student.id}><td><strong>{student.name}</strong><span className="table-secondary">{student.number}</span></td><td><span className={`badge ${student.stage===6?'success':''}`}>{student.stage+1}. {STAGES[student.stage]}</span></td><td>{selected.length?`${passed} / ${selected.length}개 통과`:'선택 전'}</td><td className="small muted">{selectedRoom.isDemo?'체험 예시':formatTime(student.importedAt)}</td><td className="small muted">{formatTime(student.updatedAt)}</td><td><div className="stack demo-scenario"><button className="btn ghost small" onClick={()=>setDetailId(student.id)}>상세 보기</button>{demo&&<><a className="btn ghost small" href={demoStudentUrl(student)} target="_blank" rel="noopener noreferrer">학생 화면 체험 ↗</a><label className="field small">상황 미리 보기<select value={student.stage} disabled={Boolean(busy)} aria-label={`${student.name} 가상 단계`} onChange={event=>changeScenario(student.id,event.target.value)}>{STAGES.map((stage,index)=><option key={stage} value={index}>{index+1}. {stage}</option>)}</select></label></>}</div></td></tr>;})}</tbody></table>{!filteredStudents.length&&<p className="empty-state">검색 결과가 없습니다.</p>}</div>}<p className="small muted">학생이 새로 작성한 내용은 최신 CSV·학습 파일을 다시 가져온 뒤 반영됩니다. 이 화면은 접속 여부나 실시간 진행 상태를 추적하지 않습니다.</p></section></section>
+    </>:<section className="card empty-state"><h2>새 반을 만들거나 학습 파일을 가져오세요.</h2><p className="muted">학생 결과를 모아 확인하고 CSV·PNG로 저장할 수 있습니다.</p></section>}
+    <p className="small muted dashboard-footnote">교사 기록도 이 브라우저에 보관됩니다. 원본 제출 파일을 함께 보관하세요. CSV는 한글과 여러 줄 가사를 포함합니다.</p>
+  </main>
+  {qrOpen&&selectedRoom&&<div className="dialog-overlay" onClick={()=>setQrOpen(false)}><section className="dialog qr-dialog card stack" role="dialog" aria-modal="true" aria-labelledby="qr-title" onClick={event=>event.stopPropagation()}><div className="row section-heading"><h2 id="qr-title">{selectedRoom.name} 수업 QR</h2><button className="btn ghost" onClick={()=>setQrOpen(false)}>닫기</button></div><img className="qr-large" src={qrData} alt="수업 QR 코드"/><p className="muted">휴대전화로 스캔하면 이 수업 정보가 담긴 학생 화면이 열립니다.</p><button className="btn primary" onClick={downloadQr}>QR PNG 저장</button></section></div>}
+  {detail&&<div className="dialog-overlay" onClick={()=>setDetailId('')}><section ref={detailRef} className="dialog student-detail card stack" role="dialog" aria-modal="true" aria-labelledby="detail-title" onClick={event=>event.stopPropagation()}><div className="row section-heading"><div><span className="eyebrow">STUDENT WORK</span><h2 id="detail-title">{detail.number} {detail.name}</h2></div><div className="row" data-no-export><button className="btn ghost" onClick={exportStudentPng} disabled={!detailReady}>학생 결과 PNG</button><button className="btn ghost" onClick={()=>setDetailId('')}>닫기</button></div></div><span className="badge">{STAGES[detail.stage]}</span><p className="small muted">이 기기에 보관한 학습 파일 내용입니다.</p><DiagnosticError error={detailError}/>{!detailReady&&!detailError&&<p className="notice" role="status">결과를 읽고 있습니다.</p>}<div><h3>주제</h3><p className="preserve-lines">{detail.theme || '작성한 내용이 없습니다.'}</p></div><div><h3>선택 문법과 퀴즈</h3>{(detail.selectedGrammar||[]).length?<ul className="review-list">{detail.selectedGrammar.map(id=><li key={id}>{grammarNames[id]||id} <span className="badge">{detail.quizResults?.[id]?`${detail.quizResults[id].score}점 · ${detail.quizResults[id].passed?'통과':'복습 필요'} · ${detail.quizResults[id].attempts||1}회`:'응시 전'}</span></li>)}</ul>:<p className="muted">선택한 문법이 없습니다.</p>}</div>{detailReady&&<>{[['한국어 1절',detail.koreanLyrics],['영어 2절',detail.englishLyrics],['곡 제목',detail.songTitle],['음악 스타일',detail.musicStyle],['최종 가사',detail.finalLyrics]].map(([title,value])=><div key={title}><h3>{title}</h3><div className="lyrics-preview preserve-lines">{value || <span className="muted">작성한 내용이 없습니다.</span>}</div></div>)}{detail.sunoUrl&&/^https:\/\/(www\.)?suno\.com\//i.test(detail.sunoUrl)&&<a className="btn ghost" href={detail.sunoUrl} target="_blank" rel="noopener noreferrer">Suno 작품 열기 ↗</a>}{!!detail.chat?.length&&<details><summary>주제 탐색 대화 보기</summary><div className="stack chat-history">{detail.chat.map((entry,index)=><p key={index} className={`chat-bubble ${entry.role==='user'?'user':'assistant'}`}><strong>{entry.role==='user'?'학생':'AI'}</strong><br/>{entry.content}</p>)}</div></details>}</>}{demo&&<a className="btn primary" href={demoStudentUrl(detail)} target="_blank" rel="noopener noreferrer">이 가상학생 화면 체험하기 ↗</a>}</section></div>}
   </div>;
 }

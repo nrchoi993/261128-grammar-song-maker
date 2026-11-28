@@ -1,42 +1,9 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
-
 export class AppError extends Error {
   constructor(code, message, status = 400) { super(message); this.code = code; this.status = status; }
 }
-export function encryptionKey(env = process.env) {
-  const value = env.API_KEY_ENCRYPTION_KEY || '';
-  const key = Buffer.from(value, 'base64');
-  if (key.length !== 32 || key.toString('base64') !== value) throw new AppError('CONFIG', '서버 암호화 키 설정을 확인해 주세요.', 503);
-  return key;
-}
-export function encryptSecret(text, key) {
-  const iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', key, iv);
-  const ciphertext = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
-  return { iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), ciphertext: ciphertext.toString('base64') };
-}
-export function decryptSecret(data, key) {
-  try {
-    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(data.iv, 'base64'));
-    decipher.setAuthTag(Buffer.from(data.tag, 'base64'));
-    return Buffer.concat([decipher.update(Buffer.from(data.ciphertext, 'base64')), decipher.final()]).toString('utf8');
-  } catch { throw new AppError('CONFIG', '저장된 API 키를 열 수 없습니다. 교사가 API 키를 다시 저장해 주세요.', 503); }
-}
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export function randomCode(length = 8) { return Array.from(randomBytes(length), n => ALPHABET[n % ALPHABET.length]).join(''); }
-export function newRecoveryCode() { return randomCode(20).match(/.{1,5}/g).join('-'); }
-export function normalizeRecovery(code) { return String(code || '').replace(/[\s-]/g, '').toUpperCase(); }
-export function hashRecovery(roomId, code, key) { return createHmac('sha256', key).update(`${roomId}:${normalizeRecovery(code)}`).digest('hex'); }
-export function hashIdentifier(value, key) { return createHmac('sha256', key).update(String(value)).digest('hex'); }
 export function textField(value, label, max, min = 0) {
   if (typeof value !== 'string' || value.trim().length < min || value.length > max) throw new AppError('VALIDATION', `${label} 입력 길이를 확인해 주세요.`);
   return value.trim();
-}
-export function validateTeacherClaims(claims, allowedEmails = '') {
-  if (claims.role === 'student' || claims.firebase?.sign_in_provider !== 'google.com' || !claims.email_verified || !claims.email)
-    throw new AppError('FORBIDDEN', '교사용 Google 계정으로 로그인해 주세요.', 403);
-  const allowed = allowedEmails.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-  if (allowed.length && !allowed.includes(claims.email.toLowerCase())) throw new AppError('FORBIDDEN', '교사 계정으로 등록되지 않은 이메일입니다.', 403);
-  return claims;
 }
 export function lyricLines(text) { return String(text || '').split(/\r?\n/).map(s => s.trim()).filter(s => s && !/^\[[^\]]+\]$/.test(s)); }
 export function lyricReady(text, korean = false) {
@@ -47,7 +14,7 @@ export function progressRevision(current, expectedRevision, changed = true) {
   const revision = current.revision || 0;
   if (!changed) return revision;
   if (!Number.isInteger(expectedRevision) || expectedRevision < 0) throw new AppError('PROGRESS_CONFLICT', '저장 기준 정보를 확인할 수 없습니다. 현재 입력을 복사한 뒤 학습 기록을 새로 불러와 주세요.', 409);
-  if (expectedRevision !== revision) throw new AppError('PROGRESS_CONFLICT', '다른 기기에서 학습 기록이 변경되었습니다. 현재 입력을 복사한 뒤 최신 기록을 불러와 주세요.', 409);
+  if (expectedRevision !== revision) throw new AppError('PROGRESS_CONFLICT', '다른 창에서 학습 기록이 변경되었습니다. 현재 입력을 복사한 뒤 최신 기록을 불러와 주세요.', 409);
   return revision + 1;
 }
 export function studentSummary(student) {
