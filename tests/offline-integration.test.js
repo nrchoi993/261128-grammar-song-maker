@@ -18,13 +18,13 @@ test('actual teacher CSV import function batches a full 30-student class and pre
   const calls=[];let report,selected,importErrors;
   const api=async(action,payload)=>{if(action==='importSubmissions')calls.push(payload.submissions.length);return engine.api(action,payload);};
   const text=readFileSync(new URL('../src/Teacher.jsx',import.meta.url),'utf8');
-  const begin=text.indexOf('  async function importFiles('),end=text.indexOf('\n  async function ',begin+25);
+  const begin=text.indexOf('  async function importFileList('),end=text.indexOf('\n  async function ',begin+25);
   assert.ok(begin>=0&&end>begin);
   const sourceFunction=text.slice(begin,end);
-  const run=new Function('api','parseSubmissionCsv','setBusy','setImportReport','setImportErrors','rememberStorage','loadRooms','setRoomId','setDetailId','setDetailRefresh','refreshRoom','notify','errorLabel','count','roomId','currentRoom',`${sourceFunction};return importFiles;`)(
-    api,parseSubmissionCsv,()=>{},value=>{report=value;},value=>{importErrors=value;},()=>{},async()=>[],value=>{selected=value;},()=>{},()=>{},async()=>{},()=>{},error=>error.message,value=>Number(value)||0,'',{current:''},
+  const run=new Function('api','parseSubmissionCsv','setBusy','setImportReport','setImportErrors','rememberStorage','loadRooms','setRoomId','setDetailId','setDetailRefresh','setTab','refreshRoom','notify','errorLabel','count','roomId','currentRoom',`${sourceFunction};return importFileList;`)(
+    api,parseSubmissionCsv,()=>{},value=>{report=value;},value=>{importErrors=value;},()=>{},async()=>[],value=>{selected=value;},()=>{},()=>{},()=>{},async()=>{},()=>{},error=>error.message,value=>Number(value)||0,'',{current:''},
   );
-  await run({target:{files:[{name:'class.csv',size:new TextEncoder().encode(content).byteLength,text:async()=>content}],value:'chosen'}});
+  await run([{name:'class.csv',size:new TextEncoder().encode(content).byteLength,text:async()=>content}]);
   assert.deepEqual(calls,[20,10]);
   assert.equal(report.imported,30);assert.equal(report.skipped,0);assert.equal(selected,room.id);
   assert.deepEqual(importErrors,[]);

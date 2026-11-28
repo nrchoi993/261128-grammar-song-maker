@@ -48,7 +48,7 @@ test('identity and stage validation rejects class mismatch and invalid values',(
     value=>{value.student.id='../student';},
     value=>{value.student.name='';},
     value=>{value.student.number=null;},
-    value=>{value.student.stage=7;},
+    value=>{value.student.stage=8;},
     value=>{value.student.stage='6';},
     value=>{value.student.revision=-1;},
     value=>{value.student.updatedAt=Infinity;},

@@ -15,7 +15,7 @@ test('demo starts with exactly one marked room and three marked students in dist
   assert.equal(rooms.length,1);assert.equal(rooms[0].id,'demo-room');assert.equal(rooms[0].isDemo,true);
   const state=engine.getState();
   assert.deepEqual(state.students.map(item=>item.name),['가상학생 1','가상학생 2','가상학생 3']);
-  assert.deepEqual(state.students.map(item=>item.stage),[0,3,6]);
+  assert.deepEqual(state.students.map(item=>item.stage),[0,4,7]);
   assert.ok(state.students.every(item=>item.isDemo===true));
   assert.ok(state.students.every(item=>item.sunoUrl===''));
   await assert.rejects(engine.api('join',{code:'DEMO2026',number:'90002'}),{code:'DEMO_ONLY'});
@@ -46,7 +46,7 @@ test('demo saves enforce immutable identity, ordered stages and optimistic revis
   const engine=fixture();
   const current=(await engine.api('studentMe')).student;
   await assert.rejects(engine.api('saveProgress',{patch:{name:'변경'},expectedRevision:current.revision}),{code:'VALIDATION'});
-  await assert.rejects(engine.api('saveProgress',{patch:{stage:6},expectedRevision:current.revision}),{code:'PREREQUISITE'});
+  await assert.rejects(engine.api('saveProgress',{patch:{stage:7},expectedRevision:current.revision}),{code:'PREREQUISITE'});
   const saved=await engine.api('saveProgress',{patch:{theme:'나의 꿈을 향한 작은 발걸음'},expectedRevision:current.revision});
   assert.equal(saved.student.revision,current.revision+1);
   await assert.rejects(engine.api('saveProgress',{patch:{theme:'오래된 다른 화면'},expectedRevision:current.revision}),{code:'PROGRESS_CONFLICT'});
@@ -56,23 +56,25 @@ test('demo saves enforce immutable identity, ordered stages and optimistic revis
 test('selected demo grammar requires quiz passing and grading preserves highest score',async()=>{
   const engine=fixture({studentId:'demo-student-2'});
   const current=(await engine.api('studentMe')).student;
-  assert.equal(current.stage,3);
-  await assert.rejects(engine.api('saveProgress',{patch:{stage:4},expectedRevision:current.revision}),{code:'PREREQUISITE'});
+  assert.equal(current.stage,4);
+  await assert.rejects(engine.api('saveProgress',{patch:{stage:5},expectedRevision:current.revision}),{code:'PREREQUISITE'});
   const remaining=current.selectedGrammar.find(id=>!current.quizResults[id].passed);
   const unit=grammar.find(item=>item.id===remaining);
-  const result=await engine.api('submitQuiz',{grammarId:remaining,answers:unit.quiz.map(question=>question.answer)});
+  const result=await engine.api('submitQuiz',{grammarId:remaining,answers:unit.quiz.map(question=>question.type==='short'?question.answers[0]:question.answer)});
   assert.equal(result.score,100);assert.equal(result.passed,true);
-  const saved=await engine.api('saveProgress',{patch:{stage:4},expectedRevision:result.student.revision});
-  assert.equal(saved.student.stage,4);
-  const retry=await engine.api('submitQuiz',{grammarId:remaining,answers:unit.quiz.map(question=>(question.answer+1)%4)});
+  const saved=await engine.api('saveProgress',{patch:{stage:5},expectedRevision:result.student.revision});
+  assert.equal(saved.student.stage,5);
+  const retry=await engine.api('submitQuiz',{grammarId:remaining,answers:unit.quiz.map(question=>question.type==='short'?'zzz':(question.answer+1)%question.options.length)});
   assert.equal(retry.score,0);assert.equal(retry.student.quizResults[remaining].score,100);assert.equal(retry.student.quizResults[remaining].passed,true);
 });
 test('demo curriculum withholds answers until explicit selected-unit review',async()=>{
   const engine=fixture({studentId:'demo-student-2'});
   const {curriculum}=await engine.api('curriculum');
-  assert.ok(curriculum.every(unit=>unit.quiz.every(question=>!('answer'in question))));
-  assert.ok(curriculum.every(unit=>unit.worksheet.items.every(item=>!('answer'in item))));
-  const id=engine.getState().students[1].selectedGrammar[0];
+  assert.ok(curriculum.every(unit=>unit.quiz.every(question=>!('answer'in question)&&!('answers'in question)&&!('explanation'in question))));
+  assert.ok(curriculum.every(unit=>!unit.worksheet.items&&unit.sheet.sections.every(section=>section.lines.every(line=>!('text'in line)&&line.segments.every(segment=>!('answers'in segment)&&!('answer'in segment))))));
+  const state=engine.getState().students[1];
+  const id=state.selectedGrammar.find(item=>state.quizResults[item].passed);
+  await assert.rejects(engine.api('worksheetAnswers',{grammarId:state.selectedGrammar.find(item=>!state.quizResults[item].passed)}),{code:'PREREQUISITE'});
   const {items}=await engine.api('worksheetAnswers',{grammarId:id});
   assert.ok(items[0].answer);
   await assert.rejects(engine.api('worksheetAnswers',{grammarId:'unknown'}),{code:'PREREQUISITE'});
@@ -80,13 +82,13 @@ test('demo curriculum withholds answers until explicit selected-unit review',asy
 test('demo scenario changes supply consistent prerequisites and revisions',async()=>{
   const engine=fixture();
   const original=(await engine.api('studentMe')).student;
-  const result=await engine.api('demoSetScenario',{studentId:original.id,stage:5});
+  const result=await engine.api('demoSetScenario',{studentId:original.id,stage:6});
   assert.equal(result.student.revision,original.revision+1);
-  assert.equal(result.student.stage,5);assert.ok(result.student.englishLyrics);
+  assert.equal(result.student.stage,6);assert.ok(result.student.englishLyrics);
   assert.ok(result.student.selectedGrammar.every(id=>result.student.quizResults[id].passed));
-  const final=await engine.api('saveProgress',{patch:{finalLyrics:'[Verse 1]\n가상 최종 가사',stage:6},expectedRevision:result.student.revision});
-  assert.equal(final.student.stage,6);
-  await engine.api('demoReset');assert.deepEqual(engine.getState().students.map(student=>student.stage),[0,3,6]);
+  const final=await engine.api('saveProgress',{patch:{finalLyrics:'[Verse 1]\n가상 최종 가사',songTitle:'가상 제목',stage:7},expectedRevision:result.student.revision});
+  assert.equal(final.student.stage,7);
+  await engine.api('demoReset');assert.deepEqual(engine.getState().students.map(student=>student.stage),[0,4,7]);
 });
 test('demo AI never contacts a network and cannot report real API connection success',async()=>{
   const savedFetch=globalThis.fetch;
@@ -96,7 +98,7 @@ test('demo AI never contacts a network and cannot report real API connection suc
     for(const mode of ['chat','recommend','feedback','polish','rhyme']) {
       const data=await engine.api('ai',{mode,input:'꿈'});
       assert.equal(data.simulated,true);
-      if(mode==='recommend') assert.ok(data.recommendations.length>=3 && data.recommendations.length<=5);
+      if(mode==='recommend') assert.ok(data.recommendations.length>=2 && data.recommendations.length<=5);
       else assert.match(data.text,/가상/);
     }
     await assert.rejects(engine.api('testApi'),{code:'DEMO_ONLY'});

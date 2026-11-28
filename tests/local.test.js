@@ -126,3 +126,51 @@ test('blocked storage is explicitly reported while current writing remains expor
   assert.equal(saved.storagePersistent,false);
   assert.equal((await engine.api('exportSubmission')).submission.student.theme,'저장 파일로 내보낼 글');
 });
+
+test('worksheet completion unlocks the quiz and every selected quiz unlocks English writing',async()=>{
+  const {sheetAnswerValues}=await import('../shared/grading.js');
+  const engine=setup();await engine.api('join',{number:'7',name:'학생'});
+  let r=await engine.api('saveProgress',{patch:{theme:'친구',stage:1},expectedRevision:0});
+  r=await engine.api('saveProgress',{patch:{koreanLyrics:'창가에 모여 앉은 우리\n별것 아닌 얘기에 웃었지\n각자 다른 길로 가도\n오늘을 잊지 않을게',stage:2},expectedRevision:r.student.revision});
+  r=await engine.api('saveProgress',{patch:{selectedGrammar:['l1-whether','l2-so-that'],stage:3},expectedRevision:r.student.revision});
+  await assert.rejects(engine.api('sheetAnswers',{grammarId:'l1-whether'}),{code:'PREREQUISITE'});
+  await assert.rejects(engine.api('submitQuiz',{grammarId:'l1-whether',answers:[]}),{code:'PREREQUISITE'});
+  const first=await engine.api('checkSheet',{grammarId:'l1-whether',answers:[]});
+  assert.equal(first.completed,false);
+  assert.ok((await engine.api('sheetAnswers',{grammarId:'l1-whether'})).answers.length>5);
+  for(const id of ['l1-whether','l2-so-that']){const unit=grammar.find(item=>item.id===id);const result=await engine.api('checkSheet',{grammarId:id,answers:sheetAnswerValues(unit)});assert.equal(result.completed,true);assert.equal(result.student.sheetResults[id].score,id==='l1-whether'?first.score:100);}
+  r=await engine.api('studentMe');r=await engine.api('saveProgress',{patch:{stage:4},expectedRevision:r.student.revision});assert.equal(r.student.stage,4);
+  await assert.rejects(engine.api('worksheetAnswers',{grammarId:'l1-whether'}),{code:'PREREQUISITE'});
+  for(const id of ['l1-whether','l2-so-that']){const unit=grammar.find(item=>item.id===id);await engine.api('submitQuiz',{grammarId:id,answers:unit.quiz.map(q=>q.type==='short'?q.answers[0]:q.answer)});}
+  assert.ok((await engine.api('worksheetAnswers',{grammarId:'l1-whether'})).items.length>2);
+  r=await engine.api('studentMe');r=await engine.api('saveProgress',{patch:{stage:5},expectedRevision:r.student.revision});assert.equal(r.student.stage,5);
+  await assert.rejects(engine.api('previewFill',{}),{code:'FORBIDDEN'});
+});
+test('teacher preview is stored apart from student work, can jump stages and fill sample content',async()=>{
+  const storage=memoryStorage();
+  const student=setup({storage});await student.api('join',{number:'1',name:'학생'});
+  const preview=setup({storage,preview:true});
+  const joined=await preview.api('join',{});
+  assert.equal(joined.student.name,'교사 미리보기');
+  const jumped=await preview.api('saveProgress',{patch:{stage:6},expectedRevision:0});assert.equal(jumped.student.stage,6);
+  const filled=await preview.api('previewFill',{stage:7});
+  assert.equal(filled.student.stage,7);assert.ok(filled.student.finalLyrics.includes('[Verse 2]'));
+  assert.ok(filled.student.selectedGrammar.every(id=>filled.student.quizResults[id].passed&&filled.student.sheetResults[id].completed));
+  assert.equal((await student.api('studentMe')).student.stage,0);
+  await preview.api('previewReset');await assert.rejects(preview.api('studentMe'),{code:'NOT_JOINED'});
+});
+test('records saved by the 7-step version keep their earned progress after the upgrade',async()=>{
+  const storage=memoryStorage();
+  const old={...buildDemoStudent({id:'old-1',roomId:'r1',index:3,now:5}),stage:6,flowVersion:undefined,sheetResults:undefined};
+  storage.setItem(STUDENT_STORAGE_KEY,JSON.stringify({version:2,records:[{key:'r1:old-1',room:{id:'r1',name:'반',code:'C',open:true,createdAt:1},student:old}],activeId:'r1:old-1',activeByRoom:{r1:'r1:old-1'}}));
+  const engine=setup({storage});
+  const {student}=await engine.api('studentMe');
+  assert.equal(student.stage,7);
+  assert.ok(student.selectedGrammar.every(id=>student.sheetResults[id].completed));
+});
+test('version 2 submission files are migrated to the eight-step flow',async()=>{
+  const value=submission();value.version=2;value.student.stage=6;delete value.student.sheetResults;
+  const engine=setup();const restored=await engine.api('restoreSubmission',{submission:value});
+  assert.equal(restored.student.stage,7);
+  assert.ok(restored.student.selectedGrammar.every(id=>restored.student.sheetResults[id].legacy));
+});

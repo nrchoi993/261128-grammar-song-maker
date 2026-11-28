@@ -48,7 +48,7 @@ test('opaque AI tickets do not expose the key and fail after expiry or modificat
   const sealed=createAiTicket({apiKey,model:'gemini-2.5-flash'},env,now);
   assert.ok(!sealed.aiTicket.includes(apiKey));
   assert.ok(!JSON.stringify(sealed).includes(apiKey));
-  assert.deepEqual(readAiTicket(sealed.aiTicket,env,now+1),{apiKey,model:'gemini-2.5-flash'});
+  assert.deepEqual(readAiTicket(sealed.aiTicket,env,now+1),{apiKey,model:'gemini-2.5-flash',provider:'gemini'});
   const parts=sealed.aiTicket.split('.');parts[2]=(parts[2][0]==='A'?'B':'A')+parts[2].slice(1);
   assert.throws(()=>readAiTicket(parts.join('.'),env,now),{code:'AI_TICKET_INVALID'});
   assert.throws(()=>readAiTicket(sealed.aiTicket,{...env,APP_SECRET:'another-long-server-secret-1234567890123456'},now),{code:'AI_TICKET_INVALID'});

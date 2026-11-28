@@ -1,7 +1,8 @@
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {AppError,textField,sanitizeCurriculum} from '../server/core.js';
-import {DEFAULT_MODEL,generate,promptFor,validateRecommendations} from '../server/gemini.js';
+import {PROVIDERS,generate,promptFor,validateRecommendations,validateProvider,defaultModelFor} from '../server/ai.js';
+import {MIN_GRAMMAR,MAX_GRAMMAR} from '../shared/stages.js';
 import {appSecret,passwordMatches,createTeacherSession,requireTeacher,teacherCookie,assertSameOrigin,createMemoryLimiter} from '../server/password-auth.js';
 import {createAiTicket,aiCredential} from '../server/ai-ticket.js';
 let curriculum;
@@ -12,7 +13,7 @@ function studentInput(value) {
   const student={};
   for(const [field,maximum]of Object.entries({theme:500,koreanLyrics:1000,englishLyrics:2000,musicStyle:500}))student[field]=textField(value[field]??'',field,maximum);
   const selected=value.selectedGrammar??[];
-  if(!Array.isArray(selected)||selected.length>5||new Set(selected).size!==selected.length||selected.some(id=>!units().some(unit=>unit.id===id)))throw new AppError('VALIDATION','선택한 문법 목록을 확인해 주세요.');
+  if(!Array.isArray(selected)||selected.length>MAX_GRAMMAR||new Set(selected).size!==selected.length||selected.some(id=>!units().some(unit=>unit.id===id)))throw new AppError('VALIDATION','선택한 문법 목록을 확인해 주세요.');
   student.selectedGrammar=[...selected];
   const chat=value.chat??[];
   if(!Array.isArray(chat)||chat.length>40)throw new AppError('VALIDATION','대화는 최대 40개까지 요청할 수 있습니다.');
@@ -37,18 +38,20 @@ export function createDispatcher({env=process.env,now=()=>Date.now(),generateFn=
     }
     if(action==='teacherLogout'){res.setHeader('Set-Cookie',teacherCookie('',env,true));return {message:'교사 화면에서 로그아웃했습니다.'};}
     if(action==='teacherSession'||action==='me')return {teacher:requireTeacher(req,env,time),storage:'browser'};
-    if(action==='saveApiKey'){requireTeacher(req,env,time);return createAiTicket({apiKey:body.apiKey,model:body.model||env.GEMINI_DEFAULT_MODEL||DEFAULT_MODEL},env,time);}
+    if(action==='providers'){return {providers:Object.entries(PROVIDERS).map(([id,item])=>({id,label:item.label,defaultModel:defaultModelFor(id)}))};}
+    if(action==='saveApiKey'){requireTeacher(req,env,time);const provider=validateProvider(body.provider||'gemini');return createAiTicket({apiKey:body.apiKey,model:body.model||defaultModelFor(provider),provider},env,time);}
     if(action==='testApi'){
       requireTeacher(req,env,time);limit(`test:${ipOf(req)}`,5,60000,time);
-      const credential=body.apiKey?aiCredential(createAiTicket({apiKey:body.apiKey,model:body.model||DEFAULT_MODEL},env,time).aiTicket,env,time):aiCredential(body.aiTicket,env,time);
+      const provider=validateProvider(body.provider||'gemini');
+      const credential=body.apiKey?aiCredential(createAiTicket({apiKey:body.apiKey,model:body.model||defaultModelFor(provider),provider},env,time).aiTicket,env,time):aiCredential(body.aiTicket,env,time);
       const started=Date.now();await generateFn({...credential,prompt:'연결 확인입니다. OK 한 단어로 답하세요.',test:true});
-      return {message:'Gemini 응답을 확인했습니다.',model:credential.model,latencyMs:Date.now()-started,checkedAt:time};
+      return {message:`${PROVIDERS[credential.provider].label} 응답을 확인했습니다.`,provider:credential.provider,model:credential.model,latencyMs:Date.now()-started,checkedAt:time};
     }
     if(action==='ai'){
       limit(`ai:${ipOf(req)}`,120,60000,time);
       const credential=aiCredential(body.aiTicket,env,time),student=studentInput(body.student);
       if(!['chat','recommend','feedback','polish','rhyme'].includes(body.mode))throw new AppError('VALIDATION','AI 기능을 확인해 주세요.');
-      if(['feedback','polish'].includes(body.mode)&&student.selectedGrammar.length<3)throw new AppError('PREREQUISITE','먼저 문법을 3가지 이상 선택하고 복습해 주세요.');
+      if(['feedback','polish'].includes(body.mode)&&student.selectedGrammar.length<MIN_GRAMMAR)throw new AppError('PREREQUISITE',`먼저 문법을 ${MIN_GRAMMAR}가지 이상 선택하고 복습해 주세요.`);
       const request=promptFor(body.mode,student,body.input,units()),response=await generateFn({...credential,...request});
       return body.mode==='recommend'?{recommendations:validateRecommendations(response.text,units())}:{text:response.text};
     }

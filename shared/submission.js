@@ -1,7 +1,9 @@
 import grammar from '../content/grammar.json' with {type:'json'};
+import {LAST_STAGE,MAX_GRAMMAR,migrateLegacyStage} from './stages.js';
 
 export const SUBMISSION_FORMAT = 'grammar-song-maker-submission';
-export const SUBMISSION_VERSION = 2;
+export const SUBMISSION_VERSION = 3;
+export const LEGACY_SUBMISSION_VERSION = 2;
 export const MAX_SUBMISSION_BYTES = 2 * 1024 * 1024;
 
 const DEFAULT_GRAMMAR_IDS = grammar.map(unit=>unit.id);
@@ -57,7 +59,8 @@ export function sanitizeSubmission(value,{grammarIds=DEFAULT_GRAMMAR_IDS,now=Dat
   const currentTime=timestamp(typeof now === 'function'?now():now,Date.now());
   const allowedIds=new Set(grammarIds);
   const source=inputObject(value);
-  if(source.format !== SUBMISSION_FORMAT || source.version !== SUBMISSION_VERSION) invalid('이 앱의 제출용 JSON 파일을 선택해 주세요.');
+  if(source.format !== SUBMISSION_FORMAT || ![SUBMISSION_VERSION,LEGACY_SUBMISSION_VERSION].includes(source.version)) invalid('이 앱의 제출용 JSON 파일을 선택해 주세요.');
+  const legacy=source.version===LEGACY_SUBMISSION_VERSION;
   if(!record(source.room) || !record(source.student)) invalid();
   const inputRoom=source.room,inputStudent=source.student;
   const room={
@@ -68,10 +71,11 @@ export function sanitizeSubmission(value,{grammarIds=DEFAULT_GRAMMAR_IDS,now=Dat
   };
   if(inputRoom.aiTicket !== undefined && inputRoom.aiTicket !== '') room.aiTicket=text(inputRoom.aiTicket,8000);
   if(inputRoom.model !== undefined && inputRoom.model !== '') room.model=text(inputRoom.model,100,{trim:true});
+  if(inputRoom.provider !== undefined && inputRoom.provider !== '') room.provider=text(inputRoom.provider,20,{trim:true});
   if(inputRoom.isDemo !== undefined) room.isDemo=boolean(inputRoom.isDemo);
   const studentId=id(inputStudent.id),roomId=id(inputStudent.roomId);
   if(roomId !== room.id) invalid('학생 기록과 학급 정보가 일치하지 않습니다.');
-  const selectedGrammar=list(inputStudent.selectedGrammar,5).map(value=>{
+  const selectedGrammar=list(inputStudent.selectedGrammar,MAX_GRAMMAR).map(value=>{
     if(typeof value !== 'string' || !allowedIds.has(value)) invalid('제공된 문법 목록과 맞지 않는 학습 기록입니다.');
     return value;
   });
@@ -87,6 +91,32 @@ export function sanitizeSubmission(value,{grammarIds=DEFAULT_GRAMMAR_IDS,now=Dat
       at:timestamp(result.at,currentTime),
     }];
   }));
+  const inputSheets=inputStudent.sheetResults === undefined?{}:inputStudent.sheetResults;
+  if(!record(inputSheets) || Object.keys(inputSheets).length > 16) invalid();
+  const sheetResults=Object.fromEntries(Object.entries(inputSheets).map(([grammarId,result])=>{
+    if(!allowedIds.has(grammarId) || !record(result)) invalid();
+    return [grammarId,{
+      score:integer(result.score,0,100),
+      best:integer(result.best,0,100,result.score),
+      completed:boolean(result.completed),
+      attempts:integer(result.attempts,0,10000,1),
+      at:timestamp(result.at,currentTime),
+      ...(result.legacy===true?{legacy:true}:{}),
+    }];
+  }));
+  // Files from the 7-step version had no concept worksheet: keep their earned progress.
+  if(legacy) for(const grammarId of selectedGrammar) if(!sheetResults[grammarId] && quizResults[grammarId]) sheetResults[grammarId]={score:100,best:100,completed:true,attempts:0,at:quizResults[grammarId].at,legacy:true};
+  const inputDrafts=inputStudent.sheetAnswers === undefined?{}:inputStudent.sheetAnswers;
+  if(!record(inputDrafts) || Object.keys(inputDrafts).length > 16) invalid();
+  const sheetAnswers=Object.fromEntries(Object.entries(inputDrafts).map(([grammarId,answers])=>{
+    if(!allowedIds.has(grammarId) || !Array.isArray(answers) || answers.length > 120) invalid();
+    return [grammarId,answers.map(item=>{
+      if(item===null || item===undefined) return '';
+      if(Number.isInteger(item) && item>=0 && item<10) return item;
+      if(typeof item==='string' && item.length<=300) return item;
+      invalid();
+    })];
+  }));
   const chat=list(inputStudent.chat,40).map(message=>{
     if(!record(message) || !['user','assistant'].includes(message.role)) invalid();
     return {role:message.role,content:text(message.content,1500,{required:true})};
@@ -101,10 +131,10 @@ export function sanitizeSubmission(value,{grammarIds=DEFAULT_GRAMMAR_IDS,now=Dat
     number:text(inputStudent.number,20,{required:true,trim:true}),
     name:text(inputStudent.name,30,{required:true,trim:true}),
     revision:integer(inputStudent.revision,0,Number.MAX_SAFE_INTEGER,0),
-    stage:integer(inputStudent.stage,0,6),
+    stage:legacy?migrateLegacyStage(integer(inputStudent.stage,0,6)):integer(inputStudent.stage,0,LAST_STAGE),
     theme:text(inputStudent.theme,500),
     chat,koreanLyrics:text(inputStudent.koreanLyrics,1000),
-    selectedGrammar,quizResults,
+    selectedGrammar,quizResults,sheetResults,sheetAnswers,
     englishLyrics:text(inputStudent.englishLyrics,2000),
     musicStyle:text(inputStudent.musicStyle,500),
     songTitle:text(inputStudent.songTitle,100),
