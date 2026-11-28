@@ -1,0 +1,8 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // All authorization and validation are performed by the Vercel Admin API.
+    // Browser SDKs must never access teacher secrets or student records directly.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
