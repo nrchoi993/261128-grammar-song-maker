@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { HELP_LEVELS } from '../shared/grammar-check.js';
 import { analyzeLyrics, endWordRange, changedLines } from '../shared/rhyme.js';
-import { buildSong, songSections, songLines, estimateSeconds, formatDuration, TARGET_SECONDS, lengthTip } from '../shared/song.js';
+import { buildSong, songSections, songLines, estimateSeconds, formatDuration } from '../shared/song.js';
 
 /** Highlight each grammar word once, in order (so a later ‘that night’ is not marked by mistake). */
 export function Highlight({ text, marks = [] }) {
@@ -344,18 +344,15 @@ export function SongPlan({ student, disabled, onChange }) {
   const [bridgeOpen, setBridgeOpen] = useState(() => songLines(student.bridge).length > 0);
   const sections = songSections(student);
   const seconds = estimateSeconds(buildSong(student));
-  const pct = Math.min(100, Math.round(seconds / 180 * 100));
   const toggle = key => onChange({ songParts: { intro: !!parts.intro, outro: !!parts.outro, [key]: !parts[key] } });
-  return <section className="song-part">
-    <div className="part-head"><span className="part-num">2</span><h3>노래 구성</h3><span className="badge">선택</span></div>
+  return <div className="song-plan">
     <div className="part-toggles">
       <button type="button" className={`chip ${parts.intro ? 'selected' : ''}`} aria-pressed={!!parts.intro} disabled={disabled} onClick={() => toggle('intro')}>🎹 Intro<span>전주</span></button>
       <button type="button" className={`chip ${bridgeOpen ? 'selected' : ''}`} aria-pressed={bridgeOpen} disabled={disabled} onClick={() => { if (bridgeOpen && songLines(student.bridge).length && !window.confirm('브리지 가사를 지울까요?')) return; if (bridgeOpen) onChange({ bridge: '' }); setBridgeOpen(!bridgeOpen); }}>🌉 Bridge<span>분위기 전환</span></button>
       <button type="button" className={`chip ${parts.outro ? 'selected' : ''}`} aria-pressed={!!parts.outro} disabled={disabled} onClick={() => toggle('outro')}>🎹 Outro<span>마무리</span></button>
     </div>
-    {bridgeOpen && <label className="field">브리지 · 2~4줄<textarea className="lyric-editor short" rows="3" value={student.bridge || ''} maxLength={600} disabled={disabled} onChange={event => onChange({ bridge: event.target.value })} placeholder="2절 후렴 뒤, 분위기를 바꾸는 부분" /></label>}
+    {bridgeOpen && <label className="field">브리지 · 2~4줄<textarea className="lyric-editor short" rows="3" value={student.bridge || ''} maxLength={600} disabled={disabled} onChange={event => onChange({ bridge: event.target.value })} placeholder="분위기를 바꾸는 부분" /></label>}
     <ol className="song-flow" aria-label="부르는 순서">{sections.map((name, i) => <li key={i} className={`flow-${name.replace(' ', '').toLowerCase()}`}>{PART_KO[name]}</li>)}</ol>
-    <div className="length-bar" aria-label={`예상 길이 ${formatDuration(seconds)}`}><span style={{ width: `${pct}%` }} className={seconds >= TARGET_SECONDS ? 'ok' : ''} /><i style={{ left: `${TARGET_SECONDS / 180 * 100}%` }} /></div>
-    <small className={seconds >= TARGET_SECONDS ? 'success-text' : 'muted'}>⏱️ 예상 약 {formatDuration(seconds)}{seconds >= TARGET_SECONDS ? ' ✓' : ` · 목표 2분 이상. ${lengthTip(student)}`}</small>
-  </section>;
+    <small className="muted">⏱️ 예상 길이 약 {formatDuration(seconds)} (대략)</small>
+  </div>;
 }

@@ -1102,3 +1102,8 @@ p.suno-notes { margin: 0; }
 }
 .style-picker.show-desc .style-group .chip-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 .style-picker.show-desc .chip-desc { max-width: none; }
+
+.song-plan { display: flex; flex-direction: column; gap: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.field-label { font-size: 14px; font-weight: 700; color: var(--ink); }
+.field-label small { font-weight: 500; color: var(--faint); margin-left: 6px; }
+.song-builder { background: #fdfbff; }

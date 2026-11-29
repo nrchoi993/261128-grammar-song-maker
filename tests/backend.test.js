@@ -44,9 +44,7 @@ test('concept cards come before the quiz, every quiz before English, and the gra
   assert.equal(permittedStage({...english, grammarCheck: check(englishLyrics)}), STAGE.POLISH);
   assert.equal(permittedStage({...english, grammarCheck: check(`${englishLyrics}\nOne more line`)}), STAGE.ENGLISH, 'editing after a pass needs a new check');
   assert.equal(permittedStage({...english, grammarCheck: check(englishLyrics, true, ['l1-whether'])}), STAGE.ENGLISH, 'a check must cover every selected grammar');
-  assert.equal(permittedStage({...english, grammarCheck: check(englishLyrics), finalLyrics: 'x', songTitle: 't'}), STAGE.POLISH, 'a chorus is required');
-  assert.equal(permittedStage({...english, grammarCheck: check(englishLyrics), chorus: 'a\nb', finalLyrics: '[Verse 1]\nx', songTitle: 't'}), STAGE.POLISH, 'the final lyrics must contain the chorus');
-  assert.equal(permittedStage({...english, grammarCheck: check(englishLyrics), chorus: 'a\nb', finalLyrics: '[Verse 1]\nx\n[Chorus]\na\nb', songTitle: 't'}), STAGE.SUBMIT);
+  assert.equal(permittedStage({...english, grammarCheck: check(englishLyrics), finalLyrics: 'x', songTitle: 't'}), STAGE.SUBMIT, 'the chorus is optional');
 });
 test('changing the English lyrics after a pass moves a learner back to the English step', () => {
   const current = {...ready, stage: STAGE.POLISH, conceptSeen: ids, quizResults: passed, englishLyrics, grammarCheck: check(englishLyrics)};

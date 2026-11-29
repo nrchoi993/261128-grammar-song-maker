@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSong, songSections, chorusReady, estimateSeconds, formatDuration, lengthTip } from '../shared/song.js';
+import { buildSong, songSections, chorusReady, estimateSeconds, formatDuration } from '../shared/song.js';
 import { sanitizeProgress } from '../server/core.js';
 import { validateChorus } from '../server/ai.js';
 
@@ -12,16 +12,17 @@ test('the song repeats the chorus three times and adds optional parts in order',
   assert.deepEqual(song.match(/^\[[^\]]+\]$/gm), ['[Intro]', '[Verse 1]', '[Chorus]', '[Verse 2]', '[Chorus]', '[Bridge]', '[Chorus]', '[Outro]']);
   assert.equal(song.split('We chase the stars tonight').length - 1, 3);
   assert.deepEqual(songSections({ chorus: 'a\nb' }), ['Verse 1', 'Chorus', 'Verse 2', 'Chorus', 'Chorus']);
+  assert.deepEqual(songSections({}), ['Verse 1', 'Verse 2'], 'without a chorus the song is just the two verses');
+  assert.equal(buildSong({ koreanLyrics: '가', englishLyrics: 'b' }), '[Verse 1]\n가\n\n[Verse 2]\nb');
 });
 
-test('length estimate: the class example (11 lines) is about a minute; with a chorus and bridge it passes two minutes', () => {
+test('length estimate: the class example (11 lines) is about a minute; a chorus and bridge make it longer', () => {
   const short = `[Verse 1]\n${verse1}\n\n[Verse 2]\n${verse2}`;
   const s1 = estimateSeconds(short);
   assert.ok(s1 >= 50 && s1 <= 70, `${s1}s`);
   const full = estimateSeconds(buildSong({ koreanLyrics: verse1, englishLyrics: verse2, chorus: 'a\nb\nc\nd', bridge: 'e\nf\ng\nh' }));
   assert.ok(full >= 120, `${full}s`);
   assert.equal(formatDuration(125), '2분 05초');
-  assert.match(lengthTip({ chorus: 'a\nb' }), /브리지/);
 });
 
 test('chorus rules and saved song parts', () => {

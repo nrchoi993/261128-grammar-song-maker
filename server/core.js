@@ -1,5 +1,4 @@
 import { STAGE, LAST_STAGE, MIN_GRAMMAR, MAX_GRAMMAR, CHAT_TURN_BLOCK, CHAT_MAX_TURNS, chatTurnsOf } from '../shared/stages.js';
-import { chorusReady } from '../shared/song.js';
 import { grammarCheckPassed } from '../shared/grammar-check.js';
 
 export class AppError extends Error {
@@ -45,7 +44,7 @@ const STAGE_MESSAGES = [
   '고른 문법의 개념 슬라이드를 끝까지 넘겨 보세요.',
   '선택한 모든 문법 퀴즈에서 80점 이상을 받아 주세요.',
   '영어 가사에 고른 문법을 바르게 넣고 문법 점검을 통과해 주세요.',
-  '후렴(2~4줄)과 노래 제목을 쓰고, [Chorus]가 들어간 최종 가사를 만들어 주세요.',
+  '노래 제목과 최종 가사를 작성해 주세요.',
 ];
 
 /** The furthest stage the record has earned. */
@@ -58,7 +57,7 @@ export function permittedStage(student) {
   if (permitted === STAGE.SHEET && selected.every(id => (student.conceptSeen || []).includes(id))) permitted = STAGE.QUIZ;
   if (permitted === STAGE.QUIZ && selected.every(id => student.quizResults?.[id]?.passed === true)) permitted = STAGE.ENGLISH;
   if (permitted === STAGE.ENGLISH && lyricReady(student.englishLyrics || '') && grammarCheckPassed(student)) permitted = STAGE.POLISH;
-  if (permitted === STAGE.POLISH && student.finalLyrics?.trim() && student.songTitle?.trim() && chorusReady(student.chorus) && /\[Chorus\]/i.test(student.finalLyrics)) permitted = STAGE.SUBMIT;
+  if (permitted === STAGE.POLISH && student.finalLyrics?.trim() && student.songTitle?.trim()) permitted = STAGE.SUBMIT;
   return permitted;
 }
 export function stageMessage(permitted) { return STAGE_MESSAGES[permitted] || '이전 단계를 완료해 주세요.'; }

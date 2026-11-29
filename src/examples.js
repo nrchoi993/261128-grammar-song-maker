@@ -46,18 +46,18 @@ export const STEP_GUIDES = [
   },
   {
     goal: '고른 문법을 모두 넣어 영어 2절을 써요.',
-    checklist: ['문법 하나씩 한 줄에', '점검에서 ✗ 줄만 고치기'],
+    checklist: ['문법 하나씩 한 줄에', '점검에서 ✗ 줄만 고치기', '후렴·브리지는 원하면 추가'],
     example: {
       title: '2절 예시',
       blocks: [{ label: 'Verse 2', text: 'I sing out loud so that you can hear me\nIf I were a star, I would shine for you\nWe walk our ways, but we stay as one' }],
     },
   },
   {
-    goal: '후렴을 넣어 2분 넘는 노래로 완성해요.',
-    checklist: ['후렴 2~4줄 (필수)', '브리지·전주는 선택', '스타일 → 제목 → 최종 가사'],
+    goal: '스타일과 제목을 정하고 가사를 다듬어요.',
+    checklist: ['스타일 칩 고르기', '제목 붙이기', '최종 가사 만들기 → 다듬기'],
     example: {
-      title: '노래 구성 (활동지와 같아요)',
-      blocks: [{ label: '부르는 순서', text: '1절 → 후렴 → 2절 → 후렴 → (브리지) → 후렴' }, { label: '후렴 예시', text: 'We stay as one tonight\nOur window full of light' }],
+      title: '노래 구성 (6단계에서 선택)',
+      blocks: [{ label: '후렴을 넣으면', text: '1절 → 후렴 → 2절 → 후렴 → (브리지) → 후렴' }],
     },
   },
   {

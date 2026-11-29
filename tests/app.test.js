@@ -261,11 +261,10 @@ test('polish returns three directions and retries once when the rhyme card has n
   const s = await ctx.call('join', { code: room.code, number: '1', name: '가' });
   const { save } = await advanceTo(ctx, s, STAGE.ENGLISH);
   await save({ englishLyrics: 'I sing so that you can hear me\nIf I were a star, I would shine\nline three here\nline four here' });
-  await assert.rejects(ctx.call('ai', { token: s.token, mode: 'polish' }), { code: 'PREREQUISITE' }, 'a chorus comes first');
   await save({ chorus: 'Shine on tonight\nWe are the light', songParts: { intro: true, outro: 'yes' } });
   const result = await ctx.call('ai', { token: s.token, mode: 'polish' });
   assert.match(ctx.calls[0].prompt, /\[Intro\][\s\S]*\[Chorus\]\\nShine on tonight/);
-  assert.equal(ctx.calls.length, 2, 'one retry (the rejected call made no AI request)');
+  assert.equal(ctx.calls.length, 2, 'one retry');
   assert.match(ctx.calls[1].prompt, /이전 결과의 문제/);
   assert.match(ctx.calls[1].prompt, /\[Chorus\]에 끝소리가 맞는 줄 쌍이 없음/);
   assert.deepEqual(result.versions.map(v => v.type), ['rhyme', 'rhythm', 'words']);

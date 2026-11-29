@@ -3,7 +3,7 @@ import { MIN_GRAMMAR } from '../shared/stages.js';
 import { providerInfo } from '../shared/providers.js';
 import { maskHangul } from '../shared/grammar-check.js';
 import { rhymeCoverage, changedLines } from '../shared/rhyme.js';
-import { buildSong, chorusReady } from '../shared/song.js';
+import { buildSong } from '../shared/song.js';
 
 /** Providers the teacher can choose. Model lists are suggestions; any well-formed model ID is accepted. */
 export const PROVIDERS = {
@@ -169,12 +169,11 @@ grammar: ${JSON.stringify(selected)}
   }
   if (mode === 'polish') {
     if (!student.koreanLyrics?.trim() || !student.englishLyrics?.trim()) throw new AppError('PREREQUISITE', '한국어와 직접 쓴 영어 가사를 모두 입력해 주세요.');
-    if (!chorusReady(student.chorus)) throw new AppError('PREREQUISITE', '후렴(Chorus)을 2~4줄 먼저 써 주세요.');
     const original = buildSong(student);
     return {
       json: true, speed: 'think', maxTokens: 5000,
       prompt: `학생이 쓴 노래 가사(원문)를 노래로 부르기 좋게 다듬은 버전 3개를 만든다. 세 버전은 반드시 아래 세 방향을 하나씩 맡고, 각 버전마다 원문에서 3줄 이상을 실제로 바꾼다(원문과 거의 같은 버전은 안 된다).
-1) type "rhyme", label "라임 살리기": [Verse 1](한국어), [Verse 2](영어), [Chorus] 각각에서 끝소리가 맞는 줄을 1쌍 이상 만든다. 후렴의 라임이 가장 중요하다.
+1) type "rhyme", label "라임 살리기": [Verse 1](한국어)과 [Verse 2](영어) 각각에서(원문에 [Chorus]가 있으면 [Chorus]에서도) 끝소리가 맞는 줄을 1쌍 이상 만든다.
    - 한국어 라임: 줄 끝 두 음절의 모음을 맞춘다(예: “너를 사랑해 / 이제는 다 말해” → ㅏ·ㅐ). 같은 어미만 되풀이하는 것(했어요/봤어요)은 라임으로 치지 않는다.
    - 영어 라임: 줄 끝 단어의 끝소리를 맞춘다(night/light, away/stay, me/free). 같은 단어 반복은 라임이 아니다.
    - 방법: 끝 단어를 뜻이 비슷한 다른 단어로 바꾸기, 어순을 바꿔 다른 단어로 끝내기, 줄을 나누어 끝 단어 바꾸기.
