@@ -12,6 +12,6 @@ export function previewSample(curriculum, selected) {
     selectedGrammar: ids,
     englishLyrics: english.join('\n'),
     songTitle: '창가의 우리',
-    musicStyle: 'indie pop, warm, hopeful, acoustic guitar, piano, bright female vocals, mid tempo, 100 BPM, Korean and English bilingual lyrics',
+    musicStyle: 'indie pop, warm, hopeful, acoustic guitar, piano, female vocals, mid-tempo, bilingual Korean English',
   };
 }

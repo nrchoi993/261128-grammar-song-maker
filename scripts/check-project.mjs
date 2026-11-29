@@ -20,8 +20,8 @@ for(const unit of units){
   }
 }
 const vercel=json('vercel.json');
-assert.equal(vercel.functions['api/index.js'].maxDuration,60);
-for(const file of ['api/index.js','server/app.js','server/core.js','server/store.js','server/password-auth.js','server/ai-ticket.js','server/ai.js','server/demo-data.js','shared/grading.js','shared/learning.js','shared/stages.js','shared/presence.js','shared/grammar-check.js','shared/report-csv.js','shared/sample.js','src/api.js','src/session.js','src/presence.js','src/exports.js']){
+assert.equal(vercel.functions['api/index.js'].maxDuration,90);
+for(const file of ['api/index.js','server/app.js','server/core.js','server/store.js','server/password-auth.js','server/ai-ticket.js','server/ai.js','server/demo-data.js','shared/grading.js','shared/learning.js','shared/stages.js','shared/presence.js','shared/grammar-check.js','shared/report-csv.js','shared/sample.js','shared/rhyme.js','src/api.js','src/session.js','src/presence.js','src/exports.js']){
   const result=spawnSync(process.execPath,['--check',file],{encoding:'utf8'});
   assert.equal(result.status,0,`${file}: ${result.stderr}`);
 }

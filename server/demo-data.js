@@ -47,7 +47,7 @@ export function buildDemoStudent({ id, roomId = 'demo-room', index = 1, stage, n
     chat: [{ role: 'user', content: '[체험 예시] 친구와 꿈에 관한 노래를 만들고 싶어요.' }, { role: 'assistant', content: '[가상 대화] 친구와 함께했던 어떤 장면을 노래에 담고 싶나요?' }],
     koreanLyrics, selectedGrammar, conceptSeen: target >= STAGE.QUIZ ? [...DEMO_GRAMMAR_IDS] : [], quizResults, englishLyrics,
     coach: [], grammarCheck: englishLyrics ? { hash: lyricsHash(englishLyrics), ids: [...DEMO_GRAMMAR_IDS], passed: passedCheck, method: 'sample', at: now } : null,
-    musicStyle: target >= STAGE.POLISH ? 'bright pop, hopeful, acoustic guitar, mid tempo, 100 BPM' : '',
+    musicStyle: target >= STAGE.POLISH ? 'bright pop, hopeful, acoustic guitar, mid-tempo' : '',
     songTitle: target >= STAGE.SUBMIT ? '작은 별이 되는 노래 · 체험 예시' : '',
     finalLyrics: target >= STAGE.SUBMIT ? `[Verse 1]\n${koreanLyrics}\n\n[Verse 2]\n${englishLyrics}` : '',
     sunoUrl: '', recommendations: [],

@@ -11,3 +11,9 @@ export function migrateLegacyStage(stage) {
   if (!Number.isInteger(stage) || stage < 0) return 0;
   return stage >= 4 ? Math.min(LAST_STAGE, stage + 1) : stage;
 }
+/** 주제 대화: 최소 3번, 한 묶음 최대 8번. 8번째에 더 이어갈지 묻고, 이어가면 8번씩 더(최대 40번). */
+export const CHAT_MIN_TURNS = THEME_AFTER_TURNS;
+export const CHAT_TURN_BLOCK = 8;
+export const CHAT_MAX_TURNS = 40;
+export const chatLimitOf = student => Math.min(CHAT_MAX_TURNS, Math.max(CHAT_TURN_BLOCK, Number(student?.chatLimit) || CHAT_TURN_BLOCK));
+export const chatTurnsOf = student => Number.isInteger(student?.chatTurns) ? student.chatTurns : (student?.chat || []).filter(message => message.role === 'user').length;

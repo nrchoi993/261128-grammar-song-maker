@@ -4,15 +4,15 @@
 import { randomUUID, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { AppError, textField, sanitizeCurriculum, sanitizeProgress, progressRevision, studentSummary, publicStudent, lyricReady, permittedStage } from './core.js';
-import { PROVIDERS, generate, promptFor, validateRecommendations, validateProvider, defaultModelFor, validateChat, validateCoach, validatePolish } from './ai.js';
+import { PROVIDERS, generate, promptFor, validateRecommendations, validateProvider, defaultModelFor, validateChat, validateLineCheck, validatePolish } from './ai.js';
 import { appSecret, passwordMatches, hashPassword, createTeacherSession, requireTeacher, teacherCookie, assertSameOrigin, createMemoryLimiter, createStudentToken, readStudentToken } from './password-auth.js';
 import { createAiTicket, readAiTicket, aiCredential } from './ai-ticket.js';
 import { storeFromEnv, db as makeDb } from './store.js';
 import { buildDemoClass, demoPresence } from './demo-data.js';
 import { checkQuiz, worksheetPracticeItems, findSelectedUnit, quizAnswerKey } from '../shared/learning.js';
-import { STAGE, LAST_STAGE, MIN_GRAMMAR, THEME_AFTER_TURNS } from '../shared/stages.js';
+import { STAGE, LAST_STAGE, MIN_GRAMMAR, THEME_AFTER_TURNS, chatLimitOf, chatTurnsOf } from '../shared/stages.js';
 import { presenceStatus, nextPresence } from '../shared/presence.js';
-import { lyricsHash, helpLevel, ruleCheck, MAX_COACH_ROUNDS } from '../shared/grammar-check.js';
+import { lyricsHash, helpLevel, MAX_COACH_ROUNDS, RULES, maskHangul, normalizeLyrics } from '../shared/grammar-check.js';
 import { previewSample } from '../shared/sample.js';
 
 const K = {
@@ -63,8 +63,8 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
   function newStudent({ sid, rid, number, name, t }) {
     return {
       id: sid, roomId: rid, number, name,
-      revision: 0, stage: 0, theme: '', themeAuto: false, chatMode: '', chat: [], chatOptions: [], koreanLyrics: '', selectedGrammar: [], recommendations: [],
-      conceptSeen: [], quizResults: {}, englishLyrics: '', coach: [], grammarCheck: null,
+      revision: 0, stage: 0, theme: '', themeAuto: false, chatMode: '', chat: [], chatOptions: [], chatTurns: 0, chatLimit: 8, koreanLyrics: '', selectedGrammar: [], recommendations: [],
+      conceptSeen: [], quizResults: {}, englishLyrics: '', coach: [], grammarCheck: null, lineChecks: {}, lineQuestions: [],
       musicStyle: '', songTitle: '', finalLyrics: '', sunoUrl: '', createdAt: t, updatedAt: t, lastSeenAt: t,
     };
   }
@@ -161,30 +161,34 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
   // ---------- AI ----------
   async function runAi(ctx, body, req, t) {
     const mode = body.mode;
-    if (!['chat', 'recommend', 'coach', 'polish', 'rhyme'].includes(mode)) throw new AppError('VALIDATION', 'AI 기능을 확인해 주세요.');
+    if (!['chat', 'recommend', 'coach', 'ask', 'polish', 'rhyme'].includes(mode)) throw new AppError('VALIDATION', 'AI 기능을 확인해 주세요.');
     limit(`ai:${ipOf(req)}`, 240, 60000, t);
-    limit(`ai-student:${ctx.key}`, 40, 10 * 60000, t);
+    limit(`ai-student:${ctx.key}`, 50, 10 * 60000, t);
     const student = ctx.student;
-    if (['coach', 'polish'].includes(mode) && (student.selectedGrammar || []).length < MIN_GRAMMAR) throw new AppError('PREREQUISITE', `먼저 문법을 ${MIN_GRAMMAR}가지 이상 선택해 주세요.`);
+    if (['coach', 'ask', 'polish'].includes(mode) && (student.selectedGrammar || []).length < MIN_GRAMMAR) throw new AppError('PREREQUISITE', `먼저 문법을 ${MIN_GRAMMAR}가지 이상 선택해 주세요.`);
     const state = stateOf(body.state);
     if (mode === 'coach') return coach(ctx, body, t, state);
     const credential = credentialFrom(ctx.settings, t);
-    const request = promptFor(mode, student, body.input, content(), { themeAfter: THEME_AFTER_TURNS });
+    if (mode === 'ask') return askLine(ctx, body, t, state, credential);
+    if (mode === 'polish') return polish(ctx, credential);
+    const turns = chatTurnsOf(student), turnLimit = chatLimitOf(student);
+    if (mode === 'chat' && turns >= turnLimit) throw new AppError('CHAT_LIMIT', '대화를 더 이어갈지, 여기서 마무리할지 먼저 골라 주세요.', 409);
+    const request = promptFor(mode, student, body.input, content(), { themeAfter: THEME_AFTER_TURNS, turnLimit });
     const response = await generateFn({ ...credential, ...request });
     if (mode === 'chat') {
       const parsed = validateChat(response.text);
       const message = textField(body.input, '메시지', 1000, 1);
       const chat = [...(student.chat || []), { role: 'user', content: message }, { role: 'assistant', content: parsed.reply }].slice(-40);
       const patch = { chat };
-      const turns = chat.filter(item => item.role === 'user').length;
-      const themeFilled = Boolean(parsed.theme && turns >= THEME_AFTER_TURNS && (!student.theme?.trim() || student.themeAuto));
+      const chatTurns = turns + 1;
+      const atLimit = chatTurns >= turnLimit;
+      const themeFilled = Boolean(parsed.theme && chatTurns >= THEME_AFTER_TURNS && (!student.theme?.trim() || student.themeAuto));
       if (themeFilled) { patch.theme = parsed.theme; patch.themeAuto = true; }
       const clean = sanitizeProgress(student, patch, content(), { free: ctx.free });
-      const updated = { ...student, ...clean, chatOptions: parsed.options, revision: (student.revision || 0) + 1, updatedAt: t, lastSeenAt: t };
+      const updated = { ...student, ...clean, chatTurns, chatLimit: turnLimit, chatOptions: atLimit ? [] : parsed.options, revision: (student.revision || 0) + 1, updatedAt: t, lastSeenAt: t };
       await persist(ctx, student, updated, t, state);
-      return { student: publicStudent(updated), reply: parsed.reply, options: parsed.options, themeFilled };
+      return { student: publicStudent(updated), reply: parsed.reply, options: updated.chatOptions, themeFilled, atLimit };
     }
-    if (mode === 'polish') return { versions: validatePolish(response.text) };
     if (mode === 'recommend') {
       const recommendations = validateRecommendations(response.text, content());
       const updated = { ...student, recommendations, updatedAt: t, revision: (student.revision || 0) + 1 };
@@ -194,45 +198,105 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
     return { text: response.text.replace(/\*\*/g, '') };
   }
 
+  /** Three polished versions; one retry when the rhyme version has no rhyme pair in a verse or a version barely changed. */
+  async function polish(ctx, credential) {
+    const student = ctx.student;
+    const started = Date.now();
+    const original = `[Verse 1]\n${String(student.koreanLyrics || '').trim()}\n\n[Verse 2]\n${String(student.englishLyrics || '').trim()}`;
+    const grammar = content().filter(unit => student.selectedGrammar.includes(unit.id)).map(unit => ({ title: unit.title, rule: RULES[unit.id] }));
+    const ask = async fix => validatePolish((await generateFn({ ...credential, ...promptFor('polish', student, '', content(), { fix }) })).text, { original, grammar });
+    let result = await ask();
+    if (result.problems.length && Date.now() - started < 28000) {
+      try { const second = await ask(result.problems.join(' / ')); if (second.problems.length <= result.problems.length) result = second; }
+      catch { /* keep the first answer */ }
+    }
+    return { versions: result.versions, original };
+  }
+
   function ruleHint(unit, level) {
     if (level <= 1) return `1절 가사 중 ‘${unit.short}’의 뜻으로 옮길 수 있는 줄이 있는지 찾아보세요.`;
     if (level === 2) return `형태를 떠올려 보세요: ${unit.form}`;
     if (level === 3) return unit.points?.[0] || `형태: ${unit.form}`;
     return `예시: ${unit.lyricExample?.en || ''} — 그대로 쓰지 말고 내 뜻에 맞게 바꿔 써 보세요.`;
   }
+  const englishLines = text => normalizeLyrics(text).split('\n').filter(line => line && !/^\[[^\]]+\]$/.test(line));
+  const lineKey = (line, ids) => `${lyricsHash(line)}:${[...ids].sort().join(',')}`;
 
+  /**
+   * Grammar check line by line. A line that has not changed keeps its earlier verdict, so the same sentence
+   * is never judged differently twice. Only new or edited lines go to the AI.
+   */
   async function coach(ctx, body, t, state) {
     const student = ctx.student;
     if (!ctx.free && (student.stage ?? 0) < STAGE.ENGLISH) throw new AppError('PREREQUISITE', '영어 작사 단계에서 점검받을 수 있어요.');
     if (!lyricReady(student.englishLyrics || '')) throw new AppError('PREREQUISITE', '영어 가사를 4줄 이상 쓴 뒤에 점검받아 주세요.');
     const ids = [...student.selectedGrammar];
     const rounds = student.coach || [];
+    const hash = lyricsHash(student.englishLyrics);
+    const last = rounds.at(-1);
+    const sameIds = last && last.ids && ids.length === last.ids.length && ids.every(id => last.ids.includes(id));
+    if (last && last.hash === hash && sameIds && last.lines && student.grammarCheck?.hash === hash) return { round: last, student: publicStudent(student), unchanged: true };
     const levels = Object.fromEntries(ids.map(id => [id, helpLevel(rounds, id)]));
-    const question = typeof body.input === 'string' ? textField(body.input, '질문', 500) : '';
     let credential = null;
     try { credential = credentialFrom(ctx.settings, t); } catch (error) { if (error.code !== 'API_KEY_MISSING') throw error; }
-    let result, method = 'ai';
-    if (credential) {
-      const response = await generateFn({ ...credential, ...promptFor('coach', student, question, content(), { levels }) });
-      result = validateCoach(response.text, ids);
-    } else {
-      method = 'rule';
-      result = {
-        targets: ruleCheck(student.englishLyrics, ids).map(found => {
-          const unit = content().find(item => item.id === found.id);
-          return { id: found.id, used: found.used, correct: found.used, line: found.line, feedback: found.used ? '이 문법이 쓰인 줄을 찾았어요. 형태가 바른지 선생님께 한 번 더 확인받아요.' : ruleHint(unit, levels[found.id]) };
-        }),
-        others: [],
-        message: 'AI가 연결되지 않은 수업이라, 고른 문법이 가사에 들어갔는지만 확인했어요.',
-      };
+    const lines = englishLines(student.englishLyrics);
+    const cache = { ...(student.lineChecks || {}) };
+    const fresh = entry => entry && (entry.method === 'ai' || !credential);
+    const pending = lines.map((text, i) => ({ i, text, key: lineKey(text, ids) })).filter(item => !fresh(cache[item.key]));
+    let hints = {};
+    if (pending.length && credential) {
+      const okSoFar = new Set(lines.flatMap(text => (fresh(cache[lineKey(text, ids)]) ? cache[lineKey(text, ids)].uses : []).filter(use => use.ok).map(use => use.id)));
+      const unused = ids.filter(id => !okSoFar.has(id));
+      const response = await generateFn({ ...credential, ...promptFor('coach', student, '', content(), { levels, unused, lines: pending.map(item => ({ i: item.i, text: item.text })) }) });
+      const parsed = validateLineCheck(response.text, ids, lines.length);
+      for (const item of pending) cache[item.key] = { ...(parsed.lines.get(item.i) || { uses: [], others: [], hint: '' }), method: 'ai', at: t };
+      hints = parsed.hints;
+    } else if (pending.length) {
+      for (const item of pending) {
+        const masked = maskHangul(item.text);
+        cache[item.key] = { uses: ids.filter(id => RULES[id]?.test(masked)).map(id => ({ id, ok: true, why: '이 문법의 형태를 찾았어요.' })), others: [], hint: '', method: 'rule', at: t };
+      }
     }
-    const targets = result.targets.map(target => ({ ...target, pass: target.used && target.correct, level: levels[target.id] }));
+    const lineResults = lines.map((text, i) => { const entry = cache[lineKey(text, ids)]; return { i, text, uses: entry.uses, others: entry.others || [], hint: entry.hint || '', method: entry.method }; });
+    const targets = ids.map(id => {
+      const unit = content().find(item => item.id === id);
+      const good = lineResults.find(line => line.uses.some(use => use.id === id && use.ok));
+      const bad = lineResults.find(line => line.uses.some(use => use.id === id && !use.ok));
+      const pass = Boolean(good) && !bad;
+      const feedback = pass ? '' : bad ? (bad.hint || bad.uses.find(use => use.id === id)?.why || '') : (hints[id] || previousHint(rounds, id, levels[id]) || ruleHint(unit, levels[id]));
+      return { id, used: Boolean(good || bad), correct: pass, pass, line: (bad || good)?.text || '', level: levels[id], feedback };
+    });
     const passed = targets.every(target => target.pass);
-    const hash = lyricsHash(student.englishLyrics);
-    const round = { at: t, question, hash, method, passed, targets, others: result.others, message: result.message };
-    const updated = { ...student, coach: [...rounds, round].slice(-MAX_COACH_ROUNDS), grammarCheck: { hash, ids, passed, method, at: t }, revision: (student.revision || 0) + 1, updatedAt: t, lastSeenAt: t };
+    const method = credential ? 'ai' : 'rule';
+    const wrong = lineResults.filter(line => line.uses.some(use => !use.ok)).length;
+    const missing = targets.filter(target => !target.used).length;
+    const message = passed ? '고른 문법을 모두 바르게 썼어요! 다음 단계로 갈 수 있어요.'
+      : [wrong && `고칠 줄 ${wrong}개`, missing && `아직 안 쓴 문법 ${missing}개`].filter(Boolean).join(', ') + (method === 'rule' ? '가 있어요. (AI 없이 형태만 확인했어요)' : '가 있어요. 표시된 줄만 고치면 돼요.');
+    const round = { at: t, hash, ids, method, passed, targets, lines: lineResults, others: lineResults.flatMap(line => line.others.map(issue => ({ line: line.text, issue }))).slice(0, 6), message };
+    const keep = new Set(lines.map(text => lineKey(text, ids)));
+    const lineChecks = Object.fromEntries(Object.entries(cache).sort((x, y) => (keep.has(y[0]) - keep.has(x[0])) || (y[1].at - x[1].at)).slice(0, 60));
+    const updated = { ...student, lineChecks, coach: [...rounds, round].slice(-MAX_COACH_ROUNDS), grammarCheck: { hash, ids, passed, method, at: t }, revision: (student.revision || 0) + 1, updatedAt: t, lastSeenAt: t };
     await persist(ctx, student, updated, t, state);
     return { round, student: publicStudent(updated) };
+  }
+  function previousHint(rounds, id, level) {
+    const target = rounds.at(-1)?.targets?.find(item => item.id === id && !item.used && item.level === level);
+    return target?.feedback || '';
+  }
+
+  /** A question about one line of the learner's English lyrics. */
+  async function askLine(ctx, body, t, state, credential) {
+    const student = ctx.student;
+    const line = textField(body.line ?? '', '질문할 줄', 300, 1);
+    const question = textField(body.input ?? '', '질문', 500, 1);
+    const levels = Object.fromEntries(student.selectedGrammar.map(id => [id, helpLevel(student.coach || [], id)]));
+    const response = await generateFn({ ...credential, ...promptFor('ask', student, question, content(), { line, levels }) });
+    const answer = String(response.text || '').replace(/\*\*/g, '').trim().slice(0, 1200);
+    if (!answer) throw new AppError('AI_FORMAT', 'AI가 빈 답을 보냈습니다. 다시 물어봐 주세요.', 502);
+    const lineQuestions = [...(student.lineQuestions || []), { line, question, answer, at: t }].slice(-20);
+    const updated = { ...student, lineQuestions, revision: (student.revision || 0) + 1, updatedAt: t, lastSeenAt: t };
+    await persist(ctx, student, updated, t, state);
+    return { answer, student: publicStudent(updated) };
   }
 
   // ---------- learner actions ----------
@@ -288,7 +352,7 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
         koreanLyrics, selectedGrammar: has(STAGE.GRAMMAR) ? ids : [], recommendations: has(STAGE.GRAMMAR) ? student.recommendations || [] : [],
         conceptSeen: has(STAGE.SHEET) ? ids : [],
         quizResults: has(STAGE.QUIZ) ? Object.fromEntries(ids.map(id => [id, { score: 100, last: 100, passed: true, attempts: 1, at: t }])) : {},
-        englishLyrics, coach: [], grammarCheck: englishLyrics ? { hash: lyricsHash(englishLyrics), ids, passed: true, method: 'sample', at: t } : null,
+        englishLyrics, coach: [], lineChecks: {}, lineQuestions: [], grammarCheck: englishLyrics ? { hash: lyricsHash(englishLyrics), ids, passed: true, method: 'sample', at: t } : null,
         songTitle: has(STAGE.POLISH) ? (student.songTitle || sample.songTitle) : '',
         musicStyle: has(STAGE.POLISH) ? (student.musicStyle || sample.musicStyle) : '',
         finalLyrics: has(STAGE.POLISH) ? (student.finalLyrics || `[Verse 1]\n${koreanLyrics}\n\n[Verse 2]\n${englishLyrics}`) : '',

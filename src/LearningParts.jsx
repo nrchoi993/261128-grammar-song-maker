@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { HELP_LEVELS } from '../shared/grammar-check.js';
+import { analyzeLyrics, endWordRange, changedLines } from '../shared/rhyme.js';
 
 /** Highlight each grammar word once, in order (so a later ‘that night’ is not marked by mistake). */
 export function Highlight({ text, marks = [] }) {
@@ -99,59 +100,125 @@ export function TopicPicker({ onPick, disabled, compact }) {
   </div>;
 }
 
-const coachStatus = target => target.pass ? { icon: '✅', text: '통과', tone: 'ok' } : target.used ? { icon: '🛠️', text: '형태 다시 보기', tone: 'fix' } : { icon: '⬜', text: '아직 쓰지 않았어요', tone: 'none' };
+const normLine = line => String(line || '').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').trim().replace(/\s+/g, ' ');
+const isTag = line => /^\[[^\]]+\]$/.test(line);
 
-/** Grammar coach thread: each check raises the help level for grammar that has not passed yet. */
-export function CoachPanel({ units, rounds, checkState, busy, hasAi, onCheck, preview }) {
-  const [question, setQuestion] = useState('');
-  const endRef = useRef(null);
+/**
+ * Line-by-line grammar check: which chosen grammar each line uses and whether it is right.
+ * Only lines marked ✗ need fixing; any line can be asked about.
+ */
+export function CoachPanel({ units, rounds, lyrics, checkState, busy, hasAi, onCheck, onAsk, onReplaceLine, questions = [], preview }) {
   const latest = rounds[rounds.length - 1];
-  useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [rounds.length]);
+  const [editing, setEditing] = useState(null);
+  const [asking, setAsking] = useState(null);
   const title = id => units.find(unit => unit.id === id)?.title || id;
-  const statusText = { none: '아직 점검하지 않았어요', passed: '모든 핵심 문법 통과!', retry: '고칠 문법이 남아 있어요', edited: '가사를 고쳤어요 · 다시 점검해요', changed: '문법 선택이 바뀌었어요 · 다시 점검해요' }[checkState.status];
-  return <section className="coach" aria-label="문법 코치">
+  const byText = useMemo(() => new Map((latest?.lines || []).map(line => [normLine(line.text), line])), [latest]);
+  const current = String(lyrics || '').split('\n').map(normLine).filter(line => line && !isTag(line));
+  const rows = current.map((text, index) => ({ index, text, result: byText.get(text) }));
+  const unchecked = rows.filter(row => !row.result).length;
+  const statusText = { none: '아직 점검하지 않았어요', passed: '모든 핵심 문법 통과!', retry: '고칠 곳이 남아 있어요', edited: '가사를 고쳤어요 · 다시 점검해요', changed: '문법 선택이 바뀌었어요 · 다시 점검해요' }[checkState.status];
+  const targets = latest?.targets || [];
+  const missing = targets.filter(target => !target.used);
+  const unitState = unit => {
+    const target = targets.find(item => item.id === unit.id);
+    if (!target) return { icon: '○', text: '점검 전', tone: 'none' };
+    if (target.pass) return { icon: '✅', text: '바르게 씀', tone: 'ok' };
+    return target.used ? { icon: '🛠️', text: '고칠 줄 있음', tone: 'fix' } : { icon: '⬜', text: '아직 안 씀', tone: 'none' };
+  };
+  return <section className="coach" aria-label="문장별 문법 점검">
     <div className="coach-head">
-      <div><span className="eyebrow">GRAMMAR COACH</span><h3>핵심 문법 점검</h3></div>
+      <div><span className="eyebrow">GRAMMAR CHECK</span><h3>문장별 문법 점검</h3></div>
       <span className={`badge ${checkState.status === 'passed' ? 'success' : checkState.status === 'none' ? '' : 'warning'}`}>{statusText}</span>
     </div>
-    <div className="coach-targets">{units.map(unit => { const target = latest?.targets.find(item => item.id === unit.id); const s = target ? coachStatus(target) : { icon: '○', text: '점검 전', tone: 'none' }; return <span key={unit.id} className={`coach-target ${s.tone}`}><span aria-hidden="true">{s.icon}</span>{unit.title}<small>{s.text}</small></span>; })}</div>
-    <p className="coach-rule">고른 문법이 <b>모두 바르게</b> 쓰여야 다음 단계로 가요. 점검할 때마다 힌트가 조금씩 더 구체적으로 바뀌어요: {HELP_LEVELS.map(level => <span key={level.level} className="level-pill">{level.level}. {level.label}</span>)}</p>
-    {rounds.length > 0 && <ol className="coach-thread">{rounds.map((round, index) => <li key={round.at} className={`coach-round ${round.passed ? 'passed' : ''}`}>
-      <div className="round-head"><strong>{index + 1}번째 점검</strong><small>{new Date(round.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}{round.method === 'rule' ? ' · 형태만 확인' : ''}</small></div>
-      {round.question && <p className="round-question">🙋 {round.question}</p>}
-      <div className="round-targets">{round.targets.map(target => { const s = coachStatus(target); const level = HELP_LEVELS[(target.level || 1) - 1]; return <div key={target.id} className={`round-target ${s.tone}`}>
-        <div className="round-target-head"><strong>{s.icon} {title(target.id)}</strong>{!target.pass && <span className="level-badge">도움 {level.level}단계 · {level.label}</span>}</div>
-        {target.line && <p className="round-line" lang="en">“{target.line}”</p>}
-        {target.feedback && <p className="pre-wrap">{target.feedback}</p>}
-      </div>; })}</div>
-      {round.others?.length > 0 && <div className="round-others"><strong>그 밖에 살펴볼 표현</strong><small>다음 단계로 가는 데에는 영향이 없어요. 스스로 고쳐 보면 더 좋아요.</small><ul>{round.others.map((item, i) => <li key={i}>{item.line && <q lang="en">{item.line}</q>} {item.issue}</li>)}</ul></div>}
-      {round.message && <p className="round-message">💬 {round.message}</p>}
-    </li>)}<span ref={endRef} /></ol>}
-    <form className="coach-form" onSubmit={event => { event.preventDefault(); onCheck(question.trim()); setQuestion(''); }}>
-      <label className="field">궁금한 점 (선택)<input value={question} maxLength={500} onChange={event => setQuestion(event.target.value)} placeholder="예: so that 뒤에 can을 꼭 써야 하나요?" disabled={busy} /></label>
-      <button className="btn primary" disabled={busy}>{busy ? '가사를 읽고 있어요…' : rounds.length ? '✨ 고친 가사 다시 점검받기' : '✨ 문법 점검받기'}</button>
+    <div className="coach-targets">{units.map(unit => { const s = unitState(unit); return <span key={unit.id} className={`coach-target ${s.tone}`}><span aria-hidden="true">{s.icon}</span>{unit.title}<small>{s.text}</small></span>; })}</div>
+    <p className="coach-rule"><span>고른 문법마다 <b>바르게 쓴 줄이 하나 이상</b> 있고 <b>✗ 표시된 줄이 없으면</b> 통과예요. 고치지 않은 줄은 다시 점검해도 결과가 그대로예요. 같은 문법을 또 틀리면 힌트가 한 단계씩 구체적으로 바뀌어요.</span>{HELP_LEVELS.map(level => <span key={level.level} className="level-pill">{level.level}. {level.label}</span>)}</p>
+    {latest && <ol className="line-checks">{rows.map(({ index, text, result }) => {
+      const wrong = result?.uses.some(use => !use.ok);
+      const tone = !result ? 'pending' : wrong ? 'fix' : result.uses.length ? 'ok' : 'plain';
+      const asked = questions.filter(item => normLine(item.line) === text);
+      return <li key={`${index}-${text}`} className={`line-check ${tone}`}>
+        <div className="lc-main">
+          <span className="lc-mark" aria-hidden="true">{{ pending: '…', fix: '✗', ok: '✓', plain: '·' }[tone]}</span>
+          <p className="lc-text" lang="en">{text}</p>
+        </div>
+        <div className="lc-uses">
+          {!result && <span className="lc-chip pending">고친 줄 · 다시 점검받으면 판정해요</span>}
+          {result && !result.uses.length && <span className="lc-chip plain">핵심 문법 없음 · 괜찮아요</span>}
+          {result?.uses.map(use => <span key={use.id} className={`lc-chip ${use.ok ? 'ok' : 'fix'}`}>{use.ok ? '✓' : '✗'} {title(use.id)}</span>)}
+        </div>
+        {result?.uses.filter(use => use.why).map(use => <p key={use.id} className={`lc-why ${use.ok ? '' : 'fix'}`}>{use.ok ? '👍' : '🔎'} {use.why}</p>)}
+        {wrong && result.hint && <p className="lc-hint"><span className="level-badge">도움 {targets.find(target => result.uses.some(use => !use.ok && use.id === target.id))?.level || 1}단계</span> {result.hint}</p>}
+        {result?.others?.length > 0 && <p className="lc-other">참고(통과에는 영향 없음): {result.others.join(' / ')}</p>}
+        {asked.map(item => <div key={item.at} className="lc-qa"><p>🙋 {item.question}</p><p>💬 {item.answer}</p></div>)}
+        {editing === index ? <LineEditor initial={text} busy={busy} onCancel={() => setEditing(null)} onSave={value => { onReplaceLine(text, value); setEditing(null); }} />
+          : asking === index ? <LineQuestion busy={busy} onCancel={() => setAsking(null)} onAsk={async question => { if (await onAsk(text, question)) setAsking(null); }} />
+          : <div className="lc-actions">{wrong && <button type="button" className="btn small primary" disabled={busy} onClick={() => setEditing(index)}>✏️ 이 줄 고치기</button>}{hasAi && <button type="button" className="btn small ghost" disabled={busy} onClick={() => setAsking(index)}>🙋 이 줄 질문하기</button>}</div>}
+      </li>;
+    })}</ol>}
+    {latest && missing.length > 0 && <div className="coach-missing"><strong>아직 가사에 안 쓴 문법</strong>{missing.map(target => <div key={target.id} className="missing-item"><b>⬜ {title(target.id)}</b> <span className="level-badge">도움 {target.level}단계 · {HELP_LEVELS[(target.level || 1) - 1].label}</span><p>{target.feedback}</p></div>)}<small className="muted">이 문법을 넣은 줄을 위 영어 가사 칸에 더 쓰거나, 있던 줄을 바꿔 써도 돼요.</small></div>}
+    {latest?.message && <p className="round-message">💬 {latest.message}</p>}
+    <div className="coach-form">
+      <button type="button" className="btn primary" disabled={busy} onClick={() => onCheck()}>{busy ? '줄마다 읽고 있어요…' : !latest ? '✨ 문법 점검받기' : unchecked ? `✨ 고친 ${unchecked}줄 다시 점검받기` : '✨ 다시 점검받기'}</button>
       {!hasAi && <small className="muted">AI가 연결되지 않은 수업이라 고른 문법이 들어갔는지만 확인해요.</small>}
       {preview && <small className="muted">교사 미리보기에서는 다음 단계로 자유롭게 넘어갈 수 있어요.</small>}
-    </form>
+    </div>
   </section>;
 }
 
-/** Copy-and-go panel for Suno: lyrics, styles and title, then open Suno Create. */
+function LineEditor({ initial, busy, onSave, onCancel }) {
+  const [value, setValue] = useState(initial);
+  return <form className="lc-form" onSubmit={event => { event.preventDefault(); if (value.trim()) onSave(value.trim()); }}>
+    <label className="sr-only" htmlFor="line-edit">고친 줄</label>
+    <input id="line-edit" lang="en" spellCheck autoFocus value={value} maxLength={300} onChange={event => setValue(event.target.value)} />
+    <div className="row wrap"><button className="btn small primary" disabled={busy || !value.trim() || value.trim() === initial}>가사에 반영</button><button type="button" className="btn small ghost" onClick={onCancel}>취소</button></div>
+  </form>;
+}
+function LineQuestion({ busy, onAsk, onCancel }) {
+  const [value, setValue] = useState('');
+  return <form className="lc-form" onSubmit={event => { event.preventDefault(); if (value.trim()) onAsk(value.trim()); }}>
+    <label className="sr-only" htmlFor="line-ask">이 줄에 대한 질문</label>
+    <input id="line-ask" autoFocus value={value} maxLength={500} onChange={event => setValue(event.target.value)} placeholder="예: 여기서 that 대신 which를 써도 돼요?" />
+    <div className="row wrap"><button className="btn small primary" disabled={busy || !value.trim()}>{busy ? '답을 쓰는 중…' : '질문하기'}</button><button type="button" className="btn small ghost" onClick={onCancel}>취소</button></div>
+  </form>;
+}
+
+/** Lyrics with rhyming line endings coloured (same colour = same end sound) and syllable counts. */
+export function RhymeView({ text, changed, compact }) {
+  const { lines } = useMemo(() => analyzeLyrics(text), [text]);
+  const changedSet = useMemo(() => new Set((changed || []).map(normLine)), [changed]);
+  return <div className={`rhyme-view ${compact ? 'compact' : ''}`}>
+    {lines.map((line, index) => {
+      if (line.kind === 'blank') return <div key={index} className="rv-gap" />;
+      if (line.kind === 'tag') return <div key={index} className="rv-tag">{line.text.trim()}</div>;
+      const raw = line.text.trim();
+      const range = line.group !== undefined ? endWordRange(raw) : null;
+      return <div key={index} className={`rv-line ${changedSet.has(normLine(raw)) ? 'changed' : ''}`}>
+        <span className="rv-text">{range ? <>{raw.slice(0, range.start)}<mark className={`rh rh-${line.group % 6}`}>{raw.slice(range.start, range.end)}</mark>{raw.slice(range.end)}</> : raw}</span>
+        <span className="rv-syl" title="음절 수">{line.syllables}</span>
+      </div>;
+    })}
+  </div>;
+}
+export function RhymeLegend() {
+  return <p className="rv-legend"><span><mark className="rh rh-0">같은 색</mark> = 끝소리가 맞는 줄(라임)</span><span><b className="rv-syl">7</b> = 한 줄의 음절 수</span><span><i className="rv-changed-key" /> = 원래 가사에서 바뀐 줄</span></p>;
+}
+
+/** Copy-and-go panel for Suno: the three boxes on Suno's Advanced create screen. */
 export function SunoLaunch({ student, onCopy }) {
   const [copied, setCopied] = useState({});
   const items = [
-    { key: 'lyrics', label: 'Lyrics · 가사', value: student.finalLyrics, rows: 5 },
-    { key: 'style', label: 'Styles · 스타일', value: student.musicStyle, rows: 2 },
-    { key: 'title', label: 'Title · 제목', value: student.songTitle, rows: 1 },
+    { key: 'lyrics', label: '가사', suno: 'Lyrics', value: student.finalLyrics, rows: 5 },
+    { key: 'style', label: '스타일', suno: 'Styles', value: student.musicStyle, rows: 2 },
+    { key: 'title', label: '제목', suno: 'Song Title', value: student.songTitle, rows: 1 },
   ];
-  return <section className="suno-launch" aria-label="Suno에서 노래 만들기">
-    <div className="suno-head"><span className="suno-logo" aria-hidden="true">♫</span><div><span className="eyebrow">SUNO</span><h3>Suno에서 내 노래 만들기</h3><p>세 가지를 복사해 Suno의 Custom 화면에 붙여 넣으면 노래가 완성돼요.</p></div></div>
+  return <section className="suno-launch" aria-label="Suno에 붙여 넣을 내용">
+    <div className="suno-head"><span className="suno-logo" aria-hidden="true">♫</span><div><span className="eyebrow">SUNO · ADVANCED</span><h3>Suno에 붙여 넣을 3가지</h3><p>Suno 만들기 화면에서 <b>Advanced</b>를 누르면 나오는 세 칸에 하나씩 붙여 넣어요.</p></div></div>
     <ol className="suno-steps">{items.map((item, index) => <li key={item.key} className={copied[item.key] ? 'copied' : ''}>
-      <div className="suno-step-head"><span className="suno-num">{copied[item.key] ? '✓' : index + 1}</span><strong>{item.label}</strong><button type="button" className="btn small" disabled={!String(item.value || '').trim()} onClick={async () => { if (await onCopy(item.value)) setCopied(previous => ({ ...previous, [item.key]: true })); }}>{copied[item.key] ? '다시 복사' : '복사'}</button></div>
+      <div className="suno-step-head"><span className="suno-num">{copied[item.key] ? '✓' : '①②③'[index]}</span><strong>{item.label}<span className="suno-field" lang="en">Suno 칸: {item.suno}</span></strong><button type="button" className="btn small" disabled={!String(item.value || '').trim()} onClick={async () => { if (await onCopy(item.value)) setCopied(previous => ({ ...previous, [item.key]: true })); }}>{copied[item.key] ? '다시 복사' : '복사'}</button></div>
       <p className={`suno-preview rows-${item.rows}`} lang={item.key === 'style' ? 'en' : undefined}>{item.value || <span className="muted">7단계에서 먼저 채워 주세요.</span>}</p>
     </li>)}</ol>
-    <a className="btn suno-go" href="https://suno.com/create" target="_blank" rel="noreferrer">🎵 Suno 열고 노래 만들기 ↗</a>
-    <ul className="suno-notes"><li>Suno에서 <b>Custom</b>(가사 직접 입력)을 켜고, <b>Instrumental</b>은 꺼 둬요.</li><li>무료 계정은 v6-mini 모델로 만들 수 있어요. (2026년 11월 기준)</li><li>완성되면 <b>Share → Copy link</b>로 링크를 복사해 아래 칸에 붙여 넣어요.</li></ul>
+    <a className="btn suno-go" href="https://suno.com/create" target="_blank" rel="noreferrer">🎵 Suno 열기 ↗</a>
+    <ul className="suno-notes"><li>복사 → Suno 칸 누르기 → 길게 눌러 <b>붙여넣기</b>, 이 순서를 세 번 반복해요.</li><li>무료 계정은 하루에 쓸 수 있는 양(크레딧)이 정해져 있어요. 여러 번 다시 만들기보다 한 번에 신중하게 눌러요.</li></ul>
   </section>;
 }
 
@@ -183,78 +250,87 @@ export function ChatModePicker({ onPick, disabled }) {
   </div>;
 }
 
-/** Three polished versions as swipe cards. Choosing one replaces the final lyrics right away (with undo). */
-export function PolishCards({ versions, current, onApply, onUndo, canUndo, appliedIndex }) {
+const POLISH_ICON = { rhyme: '🎯', rhythm: '🥁', words: '✏️' };
+
+/** Three polished versions as swipe cards: what changed, where and why. Choosing one replaces the final lyrics (with undo). */
+export function PolishCards({ versions, original, current, onApply, onUndo, canUndo, appliedIndex }) {
   const [index, setIndex] = useState(0);
   const touch = useRef(null);
   useEffect(() => { setIndex(0); }, [versions]);
+  const changed = useMemo(() => (versions || []).map(version => changedLines(original, version.lyrics)), [versions, original]);
   if (!versions?.length) return null;
   const go = next => setIndex(Math.max(0, Math.min(versions.length - 1, next)));
   const version = versions[index];
   return <section className="polish-cards" aria-label="가사 다듬기 제안"
     onTouchStart={event => { touch.current = event.touches[0].clientX; }}
-    onTouchEnd={event => { if (touch.current === null) return; const dx = event.changedTouches[0].clientX - touch.current; touch.current = null; if (Math.abs(dx) > 50) go(index + (dx < 0 ? 1 : -1)); }}>
-    <div className="polish-head"><span className="eyebrow">RHYTHM IDEAS · 넘겨 보고 마음에 드는 버전을 골라요</span><span className="deck-count">{index + 1} / {versions.length}</span></div>
+    onTouchEnd={event => { if (touch.current === null) return; const dx = event.changedTouches[0].clientX - touch.current; touch.current = null; if (Math.abs(dx) > 60) go(index + (dx < 0 ? 1 : -1)); }}>
+    <div className="polish-tabs" role="tablist">{versions.map((item, i) => <button type="button" role="tab" key={i} aria-selected={i === index} className={`polish-tab ${i === index ? 'active' : ''} ${appliedIndex === i ? 'applied' : ''}`} onClick={() => go(i)}><span aria-hidden="true">{POLISH_ICON[item.type] || '✨'}</span>{item.label}{appliedIndex === i && <small>반영됨</small>}</button>)}</div>
     <article className={`polish-card ${appliedIndex === index ? 'applied' : ''}`} key={index}>
-      <div className="polish-card-top"><strong>{version.label}</strong>{appliedIndex === index && <span className="badge success">✓ 최종 가사에 반영됨</span>}</div>
+      <div className="polish-card-top"><strong>{POLISH_ICON[version.type] || '✨'} {version.label}</strong><span className="polish-badges">{version.type === 'rhyme' && <span className={`badge ${version.rhymeOk ? 'success' : 'warning'}`}>{version.rhymeOk ? '1절·2절 모두 라임 ✓' : '라임이 덜 맞았어요'}</span>}<span className="badge">바뀐 줄 {changed[index].length}개</span></span></div>
       {version.note && <p className="polish-note">{version.note}</p>}
-      <pre className="polish-lyrics">{version.lyrics}</pre>
+      {version.lost?.length > 0 && <p className="polish-warn">⚠️ 이 버전에서는 <b>{version.lost.join(', ')}</b> 표현이 보이지 않아요. 반영한 뒤 그 문법이 남아 있는지 꼭 확인해요.</p>}
+      <RhymeView text={version.lyrics} changed={changed[index]} compact />
+      {version.changes?.length > 0 && <div className="polish-changes"><strong>어디를, 왜 바꿨나요?</strong><ol>{version.changes.map((change, i) => <li key={i}>{change.before && <s>{change.before}</s>}<span className="pc-arrow" aria-hidden="true">→</span><b>{change.after}</b>{change.why && <small>{change.why}</small>}</li>)}</ol></div>}
     </article>
     <div className="deck-nav">
-      <button type="button" className="btn ghost" onClick={() => go(index - 1)} disabled={index === 0}>←</button>
-      <div className="deck-dots">{versions.map((item, i) => <button type="button" key={i} aria-label={`${i + 1}번 제안`} className={i === index ? 'active' : ''} onClick={() => go(i)} />)}</div>
-      <button type="button" className="btn ghost" onClick={() => go(index + 1)} disabled={index >= versions.length - 1}>→</button>
+      <button type="button" className="btn ghost" onClick={() => go(index - 1)} disabled={index === 0}>← 이전 제안</button>
+      <span className="deck-count">{index + 1} / {versions.length}</span>
+      <button type="button" className="btn ghost" onClick={() => go(index + 1)} disabled={index >= versions.length - 1}>다음 제안 →</button>
     </div>
     <div className="row wrap"><button type="button" className="btn primary" disabled={appliedIndex === index && current === version.lyrics} onClick={() => onApply(index)}>이 버전으로 바꾸기</button>{canUndo && <button type="button" className="btn ghost" onClick={onUndo}>↺ 바꾸기 전으로</button>}</div>
-    <small className="muted">고른 버전이 아래 ‘최종 가사’에 바로 들어가요. 내 뜻이 그대로인지 확인하고 직접 고쳐도 돼요.</small>
+    <small className="muted">고른 버전이 아래 ‘최종 가사’에 바로 들어가요. 내 뜻이 그대로인지 확인하고, 마음에 드는 줄만 골라 직접 고쳐도 돼요.</small>
   </section>;
 }
 
-const SUNO_STEPS = [
-  { title: '만들기(Create) 누르기', en: 'Create', text: 'Suno 앱(또는 suno.com)에 로그인한 뒤, 화면 아래 가운데의 둥근 Create 버튼을 눌러요.', screen: 'home' },
-  { title: 'Custom(직접 설정) 켜기', en: 'Custom', text: '만들기 화면 위쪽 오른쪽의 Custom 스위치를 켜요. 그래야 내 가사·스타일·제목을 넣을 수 있어요.', screen: 'custom' },
-  { title: '가사(Lyrics) 붙여 넣기', en: 'Lyrics', text: '①번에서 복사한 가사를 Lyrics 칸에 길게 눌러 붙여 넣어요. Instrumental(반주만)은 꺼 둬요.', screen: 'lyrics' },
-  { title: '스타일(Styles) 붙여 넣기', en: 'Styles', text: '②번에서 복사한 스타일을 Styles 칸에 붙여 넣어요. Advanced options(고급 설정)는 그대로 둬도 돼요.', screen: 'styles' },
-  { title: '제목(Title) 넣고 Create', en: 'Title → Create', text: '③번 제목을 Title 칸에 붙여 넣고 아래 Create를 눌러요. 1~2분 뒤 노래 2곡이 만들어져요.', screen: 'title' },
-  { title: '링크 복사(Copy link)', en: 'Share → Copy link', text: '마음에 드는 곡을 눌러 들어 보고, 공유(Share 또는 ⋯) → Copy link로 링크를 복사해 아래 칸에 붙여 넣어요.', screen: 'share' },
+export const SUNO_GUIDE = [
+  { id: 'signup', icon: '🔑', title: '회원가입', steps: [
+    { img: 'signup-1', title: 'Suno 열고 ‘로그인’', text: '위의 ‘Suno 열기’를 눌러 suno.com에 들어가요. 오른쪽 위 ‘로그인’을 눌러요. ‘앱 열기’는 누르지 않아도 돼요. 앱을 깔지 않고 인터넷 창에서 그대로 만들어요.' },
+    { img: 'signup-2', title: '‘Google로 계속하기’', text: '가입과 로그인이 한 번에 돼요. 선생님이 안내한 계정(예: 학교 구글 계정)을 써요. 구글 계정이 없으면 Apple이나 전화번호로도 할 수 있어요.' },
+    { img: 'signup-3', title: '내 계정 고르기', text: '휴대전화에 저장된 구글 계정 중 내 것을 눌러요. 처음이면 이용 약관 동의나 이름(닉네임) 정하기 화면이 나올 수 있어요. 이름은 실명 대신 별명을 써도 돼요.', note: '사진 속 이름과 메일 주소는 예시로 바꿔 두었어요.' },
+    { img: 'signup-4', title: '맨 아래 가운데 🎵 버튼', text: '로그인되면 이 화면이 나와요. 가운데 큰 입력칸 말고, 화면 맨 아래 가운데의 주황색 🎵 버튼을 눌러 만들기 화면으로 가요. Upgrade·할인 광고는 유료라 누르지 않아요.' },
+  ] },
+  { id: 'create', icon: '🎼', title: '노래 만들기', steps: [
+    { img: 'create-1', title: '‘Advanced’ 누르기', text: '처음엔 Simple(간단히)이 골라져 있어요. Simple은 노래 설명만 쓰는 곳이라, 내 가사를 넣으려면 옆의 Advanced(고급)를 눌러요. 오른쪽 v6-mini(모델)는 그대로 둬요.' },
+    { img: 'create-2', title: 'Lyrics 칸에 ① 가사', text: 'Lyrics(가사) 칸을 누르고, 위에서 ① 가사 복사를 누른 뒤 길게 눌러 붙여 넣어요. 회색 영어 글씨는 예시라 붙여 넣으면 사라져요.' },
+    { img: 'create-3', title: 'Styles ② · Song Title ③ · Create', text: '아래로 내려 Styles(스타일) 칸에 ② 스타일을, Song Title(노래 제목) 칸에 ③ 제목을 붙여 넣어요. More Options(추가 설정)는 그대로 두고 맨 아래 Create(만들기)를 눌러요. 1~2분 뒤 노래 2곡이 만들어져요.' },
+  ] },
+  { id: 'share', icon: '🔗', title: '링크 공유', steps: [
+    { img: 'share-1', title: '보관함에서 듣고 ➦ 공유', text: '만든 노래는 화면 아래 ‖\\ 모양 Library(보관함)에 있어요. ▶로 들어 보고, 마음에 드는 곡의 공유 화살표(➦)를 눌러요. ‘Upgrade for full song’이 붙은 곡은 1분만 들을 수 있는 유료 안내라 고르지 않아요.' },
+    { img: 'share-2', title: '링크 복사 → 여기에 붙여 넣기', text: '‘링크 공유’ 창에서 링크 옆 복사 아이콘(⧉)을 눌러요. 이 화면으로 돌아와 아래 ‘완성한 노래 링크’ 칸에 붙여 넣으면 끝! 친구에게 보내는 버튼은 누르지 않아도 돼요.', note: '사진 속 개인 연락처는 가려 두었어요.' },
+  ] },
 ];
-const GLOSSARY = [['Create', '만들기'], ['Custom', '직접 설정'], ['Lyrics', '가사'], ['Instrumental', '반주만(목소리 없음)'], ['Styles', '음악 스타일'], ['Title', '제목'], ['Share', '공유'], ['Copy link', '링크 복사'], ['Library', '내 노래 보관함']];
+const GLOSSARY = [['Sign in · 로그인', '로그인'], ['Advanced', '고급(가사 직접 넣기)'], ['Simple', '간단히(설명만)'], ['Lyrics', '가사'], ['Styles', '음악 스타일'], ['Song Title (Optional)', '노래 제목(선택)'], ['More Options', '추가 설정 · 그대로'], ['Create', '만들기'], ['Library', '내 노래 보관함'], ['Upgrade', '유료 결제 · 누르지 않기']];
 
-function PhoneMock({ screen, step }) {
-  const on = name => screen === name ? 'hot' : '';
-  return <div className="phone" aria-hidden="true"><div className="phone-notch" />
-    {screen === 'home' && <div className="pm-body"><div className="pm-bar" /><div className="pm-cards"><span /><span /><span /></div><div className="pm-tabbar"><span /><span className="pm-create hot">＋<small>Create</small></span><span /></div></div>}
-    {['custom', 'lyrics', 'styles', 'title'].includes(screen) && <div className="pm-body">
-      <div className="pm-top"><b>Create</b><span className={`pm-toggle ${on('custom')}`}>Custom <i /></span></div>
-      <div className={`pm-field tall ${on('lyrics')}`}><small>Lyrics</small><em>[Verse 1]…</em><span className="pm-switch">Instrumental <i className="off" /></span></div>
-      <div className={`pm-field ${on('styles')}`}><small>Styles</small><em>indie pop, warm…</em></div>
-      <div className={`pm-field ${on('title')}`}><small>Title</small><em>창가의 우리</em></div>
-      <div className={`pm-cta ${screen === 'title' ? 'hot' : ''}`}>Create</div>
-    </div>}
-    {screen === 'share' && <div className="pm-body"><div className="pm-song"><span className="pm-cover" /><div><b>창가의 우리</b><small>v6-mini</small></div><span className="pm-dots hot">⋯</span></div><div className="pm-song"><span className="pm-cover b" /><div><b>창가의 우리</b><small>v6-mini</small></div><span className="pm-dots">⋯</span></div><div className="pm-sheet"><span>Share</span><span className="hot">Copy link</span></div></div>}
-    <span className="pm-step">{step}</span>
-  </div>;
-}
-
-/** Korean, picture-based guide for making the song in the Suno mobile app. Teacher screenshots in /suno-guide/step-N.png replace the drawings. */
+/** Korean step-by-step guide with real Suno mobile screenshots: sign up → make the song → share the link. */
 export function SunoMobileGuide() {
+  const [phase, setPhase] = useState(0);
   const [index, setIndex] = useState(0);
-  const [missing, setMissing] = useState({});
-  const step = SUNO_STEPS[index];
-  const src = `/suno-guide/step-${index + 1}.png`;
+  const touch = useRef(null);
+  const group = SUNO_GUIDE[phase];
+  const step = group.steps[index];
+  const total = SUNO_GUIDE.reduce((sum, item) => sum + item.steps.length, 0);
+  const flat = SUNO_GUIDE.slice(0, phase).reduce((sum, item) => sum + item.steps.length, 0) + index;
+  const move = delta => {
+    let p = phase, i = index + delta;
+    if (i >= group.steps.length && p < SUNO_GUIDE.length - 1) { p += 1; i = 0; }
+    if (i < 0 && p > 0) { p -= 1; i = SUNO_GUIDE[p].steps.length - 1; }
+    if (i < 0 || i >= SUNO_GUIDE[p].steps.length) return;
+    setPhase(p); setIndex(i);
+  };
   return <details className="suno-guide" open>
-    <summary>📱 휴대전화로 Suno 노래 만들기 · 그림 안내</summary>
-    <div className="sg-body">
-      <div className="sg-visual">{missing[index] ? <PhoneMock screen={step.screen} step={index + 1} /> : <img src={src} alt={`${index + 1}단계 화면: ${step.title}`} onError={() => setMissing(previous => ({ ...previous, [index]: true }))} />}</div>
+    <summary>📱 휴대전화로 Suno 노래 만들기 · 실제 화면 안내</summary>
+    <div className="sg-phases" role="tablist" aria-label="Suno 안내 단계">{SUNO_GUIDE.map((item, i) => <button type="button" role="tab" key={item.id} aria-selected={i === phase} className={`sg-phase ${i === phase ? 'active' : ''} ${i < phase ? 'done' : ''}`} onClick={() => { setPhase(i); setIndex(0); }}><span className="sg-phase-num">{i < phase ? '✓' : i + 1}</span><span className="sg-phase-title"><span aria-hidden="true">{item.icon} </span>{item.title}</span></button>)}</div>
+    <div className="sg-body" onTouchStart={event => { touch.current = event.touches[0].clientX; }} onTouchEnd={event => { if (touch.current === null) return; const dx = event.changedTouches[0].clientX - touch.current; touch.current = null; if (Math.abs(dx) > 60) move(dx < 0 ? 1 : -1); }}>
+      <div className="sg-visual"><img src={`/suno-guide/${step.img}.webp`} alt={`${group.title} ${index + 1}단계 화면: ${step.title}`} loading="lazy" /></div>
       <div className="sg-text">
-        <span className="eyebrow">STEP {index + 1} / {SUNO_STEPS.length}</span>
+        <span className="eyebrow">{phase + 1}단계 {group.title} · {index + 1} / {group.steps.length}</span>
         <h4>{step.title}</h4>
-        <p className="sg-en">화면의 영어: <b lang="en">{step.en}</b></p>
         <p>{step.text}</p>
-        <div className="deck-nav"><button type="button" className="btn ghost small" onClick={() => setIndex(Math.max(0, index - 1))} disabled={index === 0}>← 이전</button><div className="deck-dots">{SUNO_STEPS.map((item, i) => <button type="button" key={i} aria-label={`${i + 1}단계`} className={i === index ? 'active' : ''} onClick={() => setIndex(i)} />)}</div><button type="button" className="btn primary small" onClick={() => setIndex(Math.min(SUNO_STEPS.length - 1, index + 1))} disabled={index === SUNO_STEPS.length - 1}>다음 →</button></div>
+        {step.note && <small className="muted">{step.note}</small>}
+        <div className="deck-nav"><button type="button" className="btn ghost small" onClick={() => move(-1)} disabled={flat === 0}>← 이전</button><div className="deck-dots">{group.steps.map((item, i) => <button type="button" key={i} aria-label={`${i + 1}번째 화면`} className={i === index ? 'active' : ''} onClick={() => setIndex(i)} />)}</div><button type="button" className="btn primary small" onClick={() => move(1)} disabled={flat === total - 1}>{index === group.steps.length - 1 && phase < SUNO_GUIDE.length - 1 ? `${phase + 2}단계로 →` : '다음 →'}</button></div>
       </div>
     </div>
-    <div className="sg-glossary"><strong>영어 버튼 뜻</strong>{GLOSSARY.map(([en, ko]) => <span key={en}><b lang="en">{en}</b> {ko}</span>)}</div>
-    <small className="muted">Suno 앱은 업데이트에 따라 버튼 위치·이름이 조금 다를 수 있어요. 휴대전화 화면을 한국어로 번역하고 싶다면 브라우저(크롬 등)에서 suno.com을 열고 ‘번역’ 기능을 써도 돼요.</small>
+    <div className="sg-glossary"><strong>화면의 영어, 이런 뜻이에요</strong>{GLOSSARY.map(([en, ko]) => <span key={en}><b lang="en">{en}</b> {ko}</span>)}</div>
+    <small className="muted">2026년 11월 휴대전화 인터넷 창(suno.com) 화면이에요. Suno가 업데이트되면 버튼 위치·이름이 조금 다를 수 있어요.</small>
   </details>;
 }

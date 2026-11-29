@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { STEP_GUIDES } from './examples.js';
 import { STAGES } from '../shared/stages.js';
-import { STYLE_GROUPS, STYLE_PRESETS, parseStyle, toggleStyle, presetStyle, describeChip } from './sunoStyles.js';
+import { STYLE_GROUPS, STYLE_PRESETS, parseStyle, toggleStyle, presetStyle, describeChip, styleTagCount } from './sunoStyles.js';
 
 export const tidy = value => String(value || '').trim();
 export const lyricLines = value => tidy(value).split(/\n/).map(line => line.trim()).filter(line => line && !/^\[[^\]]+\]$/.test(line));
@@ -94,16 +94,16 @@ export function QuizForm({ unit, answers, onChange, feedback, disabled, answerKe
   </ol>;
 }
 
-export function UnitTabs({ units, current, onSelect, status, label }) {
-  return <div className="unit-tabs" role="tablist" aria-label={label}>
+export const UnitTabs = React.forwardRef(function UnitTabs({ units, current, onSelect, status, label, nudge }, ref) {
+  return <div className="unit-tabs" role="tablist" aria-label={label} ref={ref}>
     {units.map(item => {
       const state = status(item);
-      return <button type="button" role="tab" key={item.id} aria-selected={current?.id === item.id} className={`unit-tab ${current?.id === item.id ? 'active' : ''} ${state.done ? 'done' : ''}`} onClick={() => onSelect(item.id)}>
+      return <button type="button" role="tab" key={item.id} aria-selected={current?.id === item.id} className={`unit-tab ${current?.id === item.id ? 'active' : ''} ${state.done ? 'done' : ''} ${nudge === item.id ? 'nudge' : ''}`} onClick={() => onSelect(item.id)}>{nudge === item.id && <span className="nudge-tip">다음은 여기 👆</span>}
         <span className="unit-tab-mark" aria-hidden="true">{state.done ? '✓' : '○'}</span><span className="unit-tab-title">{item.title}</span>{state.text && <small>{state.text}</small>}
       </button>;
     })}
   </div>;
-}
+});
 
 export function useSelectedUnits(curriculum, selectedIds) {
   return useMemo(() => (selectedIds || []).map(id => curriculum.find(unit => unit.id === id)).filter(Boolean), [curriculum, selectedIds]);
@@ -122,6 +122,6 @@ export function StylePicker({ value, onChange, disabled }) {
     </div>)}
     <p className="style-info" role="status">ℹ️ {info}</p>
     {custom.length > 0 && <p className="small muted">직접 쓴 표현: {custom.join(', ')}</p>}
-    <small className={`muted ${length > 1000 ? 'error-text' : ''}`}>{length.toLocaleString()} / 1,000자 · Suno는 앞쪽 단어를 더 강하게 반영해요.</small>
+    <small className={`muted ${length > 1000 ? 'error-text' : ''}`}>태그 {styleTagCount(value)}개 · Suno의 Styles 칸에는 짧은 단어 4~10개가 가장 잘 들어가요. 앞쪽 단어일수록 더 강하게 반영돼요.</small>
   </div>;
 }

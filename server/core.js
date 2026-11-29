@@ -1,4 +1,4 @@
-import { STAGE, LAST_STAGE, MIN_GRAMMAR, MAX_GRAMMAR } from '../shared/stages.js';
+import { STAGE, LAST_STAGE, MIN_GRAMMAR, MAX_GRAMMAR, CHAT_TURN_BLOCK, CHAT_MAX_TURNS, chatTurnsOf } from '../shared/stages.js';
 import { grammarCheckPassed } from '../shared/grammar-check.js';
 
 export class AppError extends Error {
@@ -33,7 +33,7 @@ export function studentSummary(student) {
 /** Learner view of the record (the PIN hash never leaves the server). */
 export function publicStudent(student) {
   if (!student) return student;
-  const { pinHash, pinChanged, ...rest } = student;
+  const { pinHash, pinChanged, lineChecks, ...rest } = student;
   return rest;
 }
 
@@ -67,7 +67,7 @@ export function stageMessage(permitted) { return STAGE_MESSAGES[permitted] || '�
  */
 export function sanitizeProgress(current, patch, curriculum, { free = false } = {}) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new AppError('VALIDATION', '저장할 학습 내용을 확인해 주세요.');
-  const allowed = new Set(['stage','theme','themeAuto','chatMode','chat','chatOptions','koreanLyrics','selectedGrammar','conceptSeen','englishLyrics','musicStyle','songTitle','finalLyrics','sunoUrl']);
+  const allowed = new Set(['stage','theme','themeAuto','chatMode','chat','chatOptions','chatTurns','chatLimit','koreanLyrics','selectedGrammar','conceptSeen','englishLyrics','musicStyle','songTitle','finalLyrics','sunoUrl']);
   for (const field of Object.keys(patch)) if (!allowed.has(field)) throw new AppError('VALIDATION', '변경할 수 없는 학습 정보가 포함되어 있습니다.');
   const out = {};
   const limits = { theme:500, koreanLyrics:1000, englishLyrics:2000, musicStyle:1000, songTitle:100, finalLyrics:5000, sunoUrl:500 };
@@ -76,6 +76,16 @@ export function sanitizeProgress(current, patch, curriculum, { free = false } = 
   if ('chatMode' in patch) {
     if (!['', 'friend', 'kind', 'producer'].includes(patch.chatMode)) throw new AppError('VALIDATION', '대화 모드를 다시 골라 주세요.');
     out.chatMode = patch.chatMode;
+  }
+  if ('chatTurns' in patch) {
+    if (patch.chatTurns !== 0) throw new AppError('VALIDATION', '대화 횟수는 처음부터 다시 시작할 때만 바꿀 수 있어요.');
+    out.chatTurns = 0;
+  }
+  if ('chatLimit' in patch) {
+    const value = patch.chatLimit;
+    const turns = 'chatTurns' in out ? 0 : chatTurnsOf(current);
+    if (!Number.isInteger(value) || value % CHAT_TURN_BLOCK || value < CHAT_TURN_BLOCK || value > CHAT_MAX_TURNS || value > turns + CHAT_TURN_BLOCK) throw new AppError('VALIDATION', '대화는 8번씩 이어갈 수 있어요.');
+    out.chatLimit = value;
   }
   if ('chatOptions' in patch) {
     if (!Array.isArray(patch.chatOptions) || patch.chatOptions.length > 3) throw new AppError('VALIDATION', '대화 선택지 형식을 확인해 주세요.');

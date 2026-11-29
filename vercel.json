@@ -4,7 +4,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/index.js": { "maxDuration": 60, "includeFiles": "content/grammar.json" }
+    "api/index.js": { "maxDuration": 90, "includeFiles": "content/grammar.json" }
   },
   "rewrites": [
     { "source": "/api", "destination": "/api/index" },

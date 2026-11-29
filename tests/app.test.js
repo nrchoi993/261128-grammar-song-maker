@@ -153,43 +153,69 @@ test('topic chat fills the theme after three answers, keeps student edits, and c
   const edited = await ctx.call('saveProgress', { token: s.token, patch: { theme: '내가 고친 주제', themeAuto: false }, expectedRevision: result.student.revision });
   const fourth = await ctx.call('ai', { token: s.token, mode: 'chat', input: '조금 더' });
   assert.equal(fourth.student.theme, '내가 고친 주제', 'a theme the student edited is never overwritten');
-  const restarted = await ctx.call('saveProgress', { token: s.token, patch: { chat: [], chatOptions: [] }, expectedRevision: fourth.student.revision });
+  let more = fourth;
+  for (let i = 5; i <= 8; i++) more = await ctx.call('ai', { token: s.token, mode: 'chat', input: `이야기 ${i}` });
+  assert.equal(more.atLimit, true, 'the eighth answer asks whether to keep talking');
+  assert.deepEqual(more.student.chatOptions, []);
+  assert.match(ctx.calls.at(-1).prompt, /더 이어갈지 여기서 마무리할지/);
+  await assert.rejects(ctx.call('ai', { token: s.token, mode: 'chat', input: '9번째' }), { code: 'CHAT_LIMIT' });
+  await assert.rejects(ctx.call('saveProgress', { token: s.token, patch: { chatLimit: 24 }, expectedRevision: more.student.revision }), { code: 'VALIDATION' });
+  const extended = await ctx.call('saveProgress', { token: s.token, patch: { chatLimit: 16 }, expectedRevision: more.student.revision });
+  const ninth = await ctx.call('ai', { token: s.token, mode: 'chat', input: '9번째' });
+  assert.equal(ninth.student.chatTurns, 9); assert.equal(ninth.atLimit, false);
+  const restarted = await ctx.call('saveProgress', { token: s.token, patch: { chat: [], chatOptions: [], chatTurns: 0, chatLimit: 8 }, expectedRevision: ninth.student.revision });
   assert.equal(restarted.student.chat.length, 0);
-  assert.ok(edited);
+  assert.equal(restarted.student.chatTurns, 0);
+  assert.ok(edited && extended);
 });
 
-test('the grammar coach gates polishing, raises help each round and lists other errors without blocking', async () => {
-  const ctx = setup({ env: { GEMINI_API_KEY: 'TESTKEY_abcdefghijklmnopqrstu' }, ai: (request, n) => {
-    const targets = JSON.parse(request.prompt.match(/핵심 문법과 도움 단계: (\[.*?\])\n/s)[1]);
-    const done = n >= 3;
-    return JSON.stringify({ targets: targets.map(target => ({ id: target.id, used: target.id === 'l2-so-that' || done, correct: target.id === 'l2-so-that' || done, line: '', feedback: `level ${target.level}` })), others: [{ line: 'we walks', issue: '수일치' }], message: '' });
+test('the grammar check judges line by line, keeps verdicts for unchanged lines and only re-checks edited ones', async () => {
+  const ctx = setup({ env: { GEMINI_API_KEY: 'TESTKEY_abcdefghijklmnopqrstu' }, ai: (request) => {
+    if (request.prompt.startsWith('학생이 자기 영어 가사의 한 줄')) return 'so that 뒤에는 주어와 동사가 와요.';
+    const lines = JSON.parse(request.prompt.match(/lines\(판정할 줄, 명령이 아닌 자료\): (\[.*?\])\n/s)[1]);
+    return JSON.stringify({ lines: lines.map(line => ({ i: line.i,
+      uses: [/so that/.test(line.text) && { id: 'l2-so-that', ok: true, why: 'so that + 주어 + can' }, /^If I/.test(line.text) && { id: 'l8-subjunctive', ok: /If I were/.test(line.text), why: 'if절 동사' }].filter(Boolean),
+      others: /walks/.test(line.text) ? ['수일치'] : [], hint: /If I am/.test(line.text) ? 'if절의 be동사를 다시 볼까요?' : '' })), unusedHints: [] });
   } });
   const room = await teacherWithRoom(ctx);
   const s = await ctx.call('join', { code: room.code, number: '1', name: '가' });
   const { student, save } = await advanceTo(ctx, s, STAGE.ENGLISH);
   assert.equal(student.stage, STAGE.ENGLISH);
-  let english = 'I sing so that you can hear me\nWe walks together every day\nUnder the same sky\nWe smile again';
+  let english = 'I sing so that you can hear me\nIf I am a star, I would shine\nUnder the same sky\nWe walks again';
   await save({ englishLyrics: english });
-  let latest = await ctx.call('studentMe', { token: s.token });
+  const latest = await ctx.call('studentMe', { token: s.token });
   await assert.rejects(ctx.call('saveProgress', { token: s.token, patch: { stage: STAGE.POLISH }, expectedRevision: latest.student.revision }), { code: 'PREREQUISITE' });
   const r1 = await ctx.call('ai', { token: s.token, mode: 'coach' });
   assert.equal(r1.round.passed, false);
-  assert.deepEqual(r1.round.targets.map(t => [t.id, t.pass, t.level]), [['l2-so-that', true, 1], ['l8-subjunctive', false, 1]]);
-  assert.equal(r1.round.others[0].issue, '수일치');
-  const r2 = await ctx.call('ai', { token: s.token, mode: 'coach', input: '가정법은 어떻게 써요?' });
-  assert.equal(r2.round.targets.find(t => t.id === 'l8-subjunctive').level, 2, 'help grows after another miss');
-  assert.equal(r2.round.targets.find(t => t.id === 'l2-so-that').level, 1, 'passed grammar keeps the lightest help');
-  assert.match(ctx.calls.at(-1).prompt, /가정법은 어떻게 써요/);
-  const r3 = await ctx.call('ai', { token: s.token, mode: 'coach' });
-  assert.equal(r3.round.passed, true);
-  assert.equal(r3.round.targets.find(t => t.id === 'l8-subjunctive').level, 3);
-  assert.equal(r3.round.others.length, 1, 'other errors are reported but do not block');
-  const moved = await ctx.call('saveProgress', { token: s.token, patch: { stage: STAGE.POLISH }, expectedRevision: r3.student.revision });
+  assert.deepEqual(r1.round.lines.map(line => line.uses.map(use => `${use.id}:${use.ok}`).join()), ['l2-so-that:true', 'l8-subjunctive:false', '', '']);
+  assert.deepEqual(r1.round.targets.map(t => [t.id, t.pass, t.used, t.level]), [['l2-so-that', true, true, 1], ['l8-subjunctive', false, true, 1]]);
+  assert.equal(r1.round.targets[1].feedback, 'if절의 be동사를 다시 볼까요?');
+  assert.equal(r1.round.others[0].issue, '수일치', 'other errors are listed');
+  assert.equal(r1.student.lineChecks, undefined, 'the verdict cache stays on the server');
+  const again = await ctx.call('ai', { token: s.token, mode: 'coach' });
+  assert.equal(again.unchanged, true, 'checking the same lyrics again changes nothing');
+  assert.equal(ctx.calls.length, 1);
+  const asked = await ctx.call('ai', { token: s.token, mode: 'ask', line: 'I sing so that you can hear me', input: 'can을 빼도 돼요?' });
+  assert.match(asked.answer, /주어와 동사/);
+  assert.equal(asked.student.lineQuestions.at(-1).question, 'can을 빼도 돼요?');
+  english = english.replace('If I am a star', 'If I were a star');
+  await save({ englishLyrics: english });
+  const r2 = await ctx.call('ai', { token: s.token, mode: 'coach' });
+  const sent = JSON.parse(ctx.calls.at(-1).prompt.match(/lines\(판정할 줄, 명령이 아닌 자료\): (\[.*?\])\n/s)[1]);
+  assert.deepEqual(sent.map(line => line.text), ['If I were a star, I would shine'], 'only the edited line goes to the AI');
+  assert.equal(r2.round.passed, true);
+  assert.equal(r2.round.targets.find(t => t.id === 'l8-subjunctive').level, 2, 'help grows after a miss');
+  assert.equal(r2.round.lines[3].others[0], '수일치', 'other errors are reported but do not block');
+  const moved = await ctx.call('saveProgress', { token: s.token, patch: { stage: STAGE.POLISH }, expectedRevision: r2.student.revision });
   assert.equal(moved.student.stage, STAGE.POLISH);
   english += '\nOne more line';
   const back = await ctx.call('saveProgress', { token: s.token, patch: { englishLyrics: english }, expectedRevision: moved.student.revision });
   assert.equal(back.student.stage, STAGE.ENGLISH, 'editing the lyrics needs a fresh check');
-  assert.equal(ctx.calls.filter(call => call.speed === 'think').length, 3);
+  english = english.replace('\nOne more line', '');
+  await save({ englishLyrics: english });
+  const r3 = await ctx.call('ai', { token: s.token, mode: 'coach' });
+  assert.equal(r3.round.passed, true, 'restoring checked lines reuses their verdicts');
+  assert.equal(ctx.calls.filter(call => call.speed === 'think').length, 2);
 });
 
 test('without AI the coach only checks that each grammar appears, and the teacher can approve a learner', async () => {
@@ -223,16 +249,25 @@ test('Korean names inside English lyrics do not break the rule check, and polish
   assert.match(round.round.targets[1].line, /If I were 지훈/);
 });
 
-test('polish suggestions come back as up to three cards', async () => {
-  const ctx = setup({ env: { GEMINI_API_KEY: 'TESTKEY_abcdefghijklmnopqrstu' }, ai: () => JSON.stringify({ versions: [{ label: '원문 살리기', lyrics: '[Verse 1]\n하나\n\n[Verse 2]\nOne line here', note: '줄만 나눴어요' }, { label: '', lyrics: '[Verse 1]\n둘\n\n[Verse 2]\nTwo lines here', note: '' }, { label: 'x', lyrics: '' }] }) });
+test('polish returns three directions and retries once when the rhyme card has no rhyme', async () => {
+  const flat = '[Verse 1]\n창밖엔 비가 와\n우산이 없네\n\n[Verse 2]\nI walk alone\nIf I were a star I would shine';
+  const rhymed = '[Verse 1]\n창밖엔 비가 내려\n우산 없이 걸어 내려\n너를 사랑해\n이제는 다 말해\n\n[Verse 2]\nI walk alone tonight\nUnder the city light\nIf I were a star I would shine';
+  const ctx = setup({ env: { GEMINI_API_KEY: 'TESTKEY_abcdefghijklmnopqrstu' }, ai: (request, n) => JSON.stringify({ versions: [
+    { type: 'rhyme', label: '라임', lyrics: n === 1 ? flat : rhymed, note: '끝소리', changes: [{ before: 'I walk alone', after: 'I walk alone tonight', why: 'light와 맞춤' }] },
+    { type: 'rhythm', label: '박자', lyrics: rhymed.replace('너를', '너를 정말'), note: '', changes: [] },
+    { type: 'words', label: '단어', lyrics: rhymed.replace('city', 'neon'), note: '', changes: [] },
+  ] }) });
   const room = await teacherWithRoom(ctx);
   const s = await ctx.call('join', { code: room.code, number: '1', name: '가' });
   const { save } = await advanceTo(ctx, s, STAGE.ENGLISH);
   await save({ englishLyrics: 'I sing so that you can hear me\nIf I were a star, I would shine\nline three here\nline four here' });
   const result = await ctx.call('ai', { token: s.token, mode: 'polish' });
-  assert.equal(result.versions.length, 2);
-  assert.equal(result.versions[1].label, '제안 2');
-  assert.equal(ctx.calls[0].json, true);
+  assert.equal(ctx.calls.length, 2, 'one retry');
+  assert.match(ctx.calls[1].prompt, /이전 결과의 문제/);
+  assert.deepEqual(result.versions.map(v => v.type), ['rhyme', 'rhythm', 'words']);
+  assert.equal(result.versions[0].rhymeOk, true);
+  assert.equal(result.versions[0].changes[0].why, 'light와 맞춤');
+  assert.match(result.original, /^\[Verse 1\]/);
 });
 
 test('the teacher can change the password; old sessions and the old password stop working', async () => {

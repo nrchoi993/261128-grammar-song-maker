@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generate, validateRecommendations, promptFor, validateChat, validateCoach, validatePolish } from '../server/ai.js';
+import { generate, validateRecommendations, promptFor, validateChat, validateLineCheck, validatePolish } from '../server/ai.js';
 const units = ['g1','g2','g3','g4','g5','g6'].map(id=>({id,title:id,form:'form',points:['p']}));
 const ready = {theme:'친구와 꿈',koreanLyrics:'함께 걸어가요',englishLyrics:'If I were a star\nI would shine for you',selectedGrammar:['g1','g2','g3']};
 
@@ -18,9 +18,11 @@ test('AI prompts omit stored student identity and preserve student authorship', 
     assert.ok(!prompt.includes(student.name));
     assert.ok(!prompt.includes(student.number));
   }
-  const coach = promptFor('coach', student, '', units, { levels: { g1: 3 } });
+  const coach = promptFor('coach', student, '', units, { levels: { g1: 3 }, lines: [{ i: 0, text: 'If I were a star' }] });
   assert.ok(coach.prompt.includes(JSON.stringify(student.englishLyrics).slice(1, -1)));
   assert.ok(coach.prompt.includes('"level":3') && coach.prompt.includes('level 4 예시 문장'));
+  assert.ok(coach.prompt.includes('너그럽게') && coach.prompt.includes('"text":"If I were a star"'));
+  assert.equal(coach.temperature, 0);
   assert.equal(coach.speed, 'think');
   assert.throws(() => promptFor('coach', { ...student, englishLyrics: '' }, '', units));
   assert.throws(() => promptFor('feedback', student, '', units));
@@ -143,11 +145,54 @@ test('topic chat asks one step at a time and only summarises the theme from the 
   assert.throws(() => validateChat('{"reply":""}'), error => error.code === 'AI_FORMAT');
 });
 
-test('coach results always cover exactly the selected grammar and cap other errors', () => {
-  const text = JSON.stringify({ targets: [{ id: 'g1', used: true, correct: true, line: 'x', feedback: 'good' }, { id: 'zzz', used: true, correct: true }, { id: 'g2', used: false, correct: true }], others: Array.from({ length: 8 }, (_, i) => ({ line: `l${i}`, issue: 'tense' })), message: 'ok' });
-  const result = validateCoach(text, ['g1', 'g2', 'g3']);
-  assert.deepEqual(result.targets.map(t => [t.id, t.used, t.correct]), [['g1', true, true], ['g2', false, false], ['g3', false, false]]);
-  assert.equal(result.others.length, 5);
+test('line verdicts keep only the chosen grammar, default to lenient, and cap other remarks', () => {
+  const text = JSON.stringify({ lines: [
+    { i: 0, uses: [{ id: 'g1', ok: true, why: 'good' }, { id: 'zzz', ok: true }], others: ['a', 'b', 'c'], hint: 'ignored' },
+    { i: 1, uses: [{ id: 'g2', ok: false, why: 'so that 뒤 동사' }, { id: 'g2', ok: true }], others: [], hint: 'level 2 hint' },
+    { i: 2, uses: [{ id: 'g3' }], others: [], hint: '' },
+    { i: 9, uses: [{ id: 'g1', ok: true }], others: [], hint: '' },
+  ], unusedHints: [{ id: 'g3', hint: '1절의 ~' }, { id: 'nope', hint: 'x' }] });
+  const result = validateLineCheck(text, ['g1', 'g2', 'g3'], 3);
+  assert.deepEqual(result.lines.get(0).uses.map(u => u.id), ['g1']);
+  assert.equal(result.lines.get(0).others.length, 2);
+  assert.equal(result.lines.get(0).hint, '', 'a hint only comes with a wrong line');
+  assert.deepEqual(result.lines.get(1).uses, [{ id: 'g2', ok: false, why: 'so that 뒤 동사' }]);
+  assert.equal(result.lines.get(1).hint, 'level 2 hint');
+  assert.equal(result.lines.get(2).uses[0].ok, true, 'missing ok counts as correct (lenient)');
+  assert.equal(result.lines.has(9), false);
+  assert.deepEqual(result.hints, { g3: '1절의 ~' });
+});
+
+test('polish keeps one card per direction, flags a rhyme card without rhymes and lost grammar', () => {
+  const original = '[Verse 1]\n창밖엔 비가 와\n우산이 없어\n\n[Verse 2]\nI walk alone\nIf I were a bird I would fly';
+  const rhyme = '[Verse 1]\n창밖엔 비가 내려\n우산 없이 걸어 내려\n너를 사랑해\n이제는 다 말해\n\n[Verse 2]\nI walk alone tonight\nUnder the city light\nIf I were a bird I would fly';
+  const plain = '[Verse 1]\n창밖에 비\n우산 없음\n\n[Verse 2]\nI walk by myself\nI would fly';
+  const grammar = [{ title: '가정법 과거', rule: /\bif\s+[a-z]+\s+(?:were)\b[\s\S]{0,80}?\bwould\b/i }];
+  const good = validatePolish(JSON.stringify({ versions: [
+    { type: 'rhyme', label: '', lyrics: rhyme, note: 'n', changes: [{ before: 'I walk alone', after: 'I walk alone tonight', why: 'light와 끝소리' }] },
+    { type: 'rhythm', label: '운율', lyrics: plain, note: '', changes: [] },
+    { type: 'words', label: '단어', lyrics: rhyme.replace('tonight', 'at night'), note: '', changes: [] },
+  ] }), { original, grammar });
+  assert.deepEqual(good.versions.map(v => v.type), ['rhyme', 'rhythm', 'words']);
+  assert.equal(good.versions[0].label, '라임 살리기');
+  assert.equal(good.versions[0].rhymeOk, true);
+  assert.deepEqual(good.versions[1].lost, ['가정법 과거']);
+  assert.ok(good.problems.some(p => p.includes('가정법 과거')));
+  assert.ok(!good.problems.some(p => p.includes('rhyme 버전')));
+  const bad = validatePolish(JSON.stringify({ versions: [{ type: 'rhyme', label: 'A', lyrics: plain, note: '', changes: [] }] }), { original, grammar });
+  assert.equal(bad.versions[0].rhymeOk, false);
+  assert.ok(bad.problems.some(p => p.includes('[Verse 1]')) && bad.problems.some(p => p.includes('[Verse 2]')));
+  assert.throws(() => validatePolish('{"versions":[]}'), error => error.code === 'AI_FORMAT');
+});
+
+test('the eighth chat turn wraps up and asks whether to keep talking', () => {
+  const history = Array.from({ length: 7 }, (_, i) => [{ role: 'user', content: `u${i}` }, { role: 'assistant', content: `a${i}` }]).flat();
+  const last = promptFor('chat', { ...ready, chat: history, chatTurns: 7 }, '음', units, { themeAfter: 3, turnLimit: 8 });
+  assert.match(last.prompt, /8번째 말/);
+  assert.match(last.prompt, /더 이어갈지 여기서 마무리할지/);
+  assert.match(last.prompt, /options: 빈 배열/);
+  const mid = promptFor('chat', { ...ready, chat: history.slice(0, 4), chatTurns: 2 }, '음', units, { themeAfter: 3, turnLimit: 8 });
+  assert.doesNotMatch(mid.prompt, /options: 빈 배열/);
 });
 
 test('fast Gemini calls use minimal thinking and fall back once when a model rejects the level', async () => {
@@ -172,6 +217,4 @@ test('chat mode changes the voice, and the coach treats Korean names as nouns', 
   assert.match(friend, /반말/); assert.match(producer, /프로듀서/);
   assert.match(friend, /뻔한 칭찬으로 시작하지 않는다/);
   assert.match(promptFor('coach', ready, '', units).prompt, /한글 단어 규칙/);
-  assert.deepEqual(validatePolish('{"versions":[{"label":"A","lyrics":"[Verse 1]\\n하나 둘 셋","note":"n"}]}'), [{ label: 'A', lyrics: '[Verse 1]\n하나 둘 셋', note: 'n' }]);
-  assert.throws(() => validatePolish('{"versions":[]}'), error => error.code === 'AI_FORMAT');
 });

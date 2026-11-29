@@ -3,12 +3,12 @@ import { api, isPreviewMode, studentToken } from './api.js';
 import { getTeacherSession, remoteApi } from './session.js';
 import { copyText } from './exports.js';
 import { usePresence } from './presence.js';
-import { STAGES, STAGE, MIN_GRAMMAR, MAX_GRAMMAR, THEME_AFTER_TURNS } from '../shared/stages.js';
+import { STAGES, STAGE, MIN_GRAMMAR, MAX_GRAMMAR, CHAT_MIN_TURNS, CHAT_TURN_BLOCK, CHAT_MAX_TURNS, chatLimitOf, chatTurnsOf } from '../shared/stages.js';
 import { QUIZ_PASS } from '../shared/grading.js';
-import { grammarCheckState } from '../shared/grammar-check.js';
+import { grammarCheckState, normalizeLyrics } from '../shared/grammar-check.js';
 import { ProgressImageDialog } from './ProgressImage.jsx';
 import { tidy, lyricLines, useWide, ErrorMessage, LengthMeter, StylePicker, Stepper, StepGuide, QuizForm, UnitTabs, useSelectedUnits } from './StudentParts.jsx';
-import { ConceptDeck, TopicPicker, TOPIC_QUESTIONS, CoachPanel, SunoLaunch, ReturnNotice, ChatModePicker, CHAT_MODE_OPTIONS, PolishCards, SunoMobileGuide } from './LearningParts.jsx';
+import { ConceptDeck, TopicPicker, TOPIC_QUESTIONS, CoachPanel, SunoLaunch, ReturnNotice, ChatModePicker, CHAT_MODE_OPTIONS, PolishCards, SunoMobileGuide, RhymeView, RhymeLegend } from './LearningParts.jsx';
 
 const timeLabel = value => value ? new Date(value).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '';
 const songText = student => `[Verse 1]\n${tidy(student.koreanLyrics)}\n\n[Verse 2]\n${tidy(student.englishLyrics)}`;
@@ -92,6 +92,11 @@ export default function Student({ notify = () => {} }) {
   const [imageStep, setImageStep] = useState(null);
   const [polish, setPolish] = useState(null);
   const [returnInfo, setReturnInfo] = useState(null);
+  const [aiTrouble, setAiTrouble] = useState(false);
+  const [skipRec, setSkipRec] = useState(false);
+  const [nudge, setNudge] = useState('');
+  const conceptTabsRef = useRef(null);
+  const quizTabsRef = useRef(null);
   const conflictRef = useRef(false);
   const studentRef = useRef(null);
   const pendingRef = useRef({});
@@ -245,9 +250,14 @@ export default function Student({ notify = () => {} }) {
   async function ai(mode, input) {
     return run(mode, async () => {
       await save();
-      const data = await api('ai', { mode, state: presenceState(), ...(input ? { input } : {}) });
-      if (mode === 'recommend') { setRecommendations(data.recommendations || []); if (data.student) installStudent(data.student); }
-      else if (mode === 'polish') setPolish({ versions: data.versions || [], applied: null, before: null });
+      let data;
+      try { data = await api('ai', { mode, state: presenceState(), ...(input ? { input } : {}) }); }
+      catch (caught) { if (/^(AI_|API_)/.test(caught.code || '')) setAiTrouble(true); throw caught; }
+      if (mode === 'recommend') {
+        setRecommendations(data.recommendations || []); if (data.student) installStudent(data.student);
+        setTimeout(() => document.getElementById('rec-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+      }
+      else if (mode === 'polish') setPolish({ versions: data.versions || [], original: data.original || '', applied: null, before: null });
       else setAiResult(previous => ({ ...previous, [mode]: data.text }));
       return data;
     });
@@ -259,7 +269,9 @@ export default function Student({ notify = () => {} }) {
     setChatInput(''); setPendingChat(message);
     await run('chat', async () => {
       await save();
-      const data = await api('ai', { mode: 'chat', input: message, state: presenceState() });
+      let data;
+      try { data = await api('ai', { mode: 'chat', input: message, state: presenceState() }); }
+      catch (caught) { if (/^(AI_|API_)/.test(caught.code || '')) setAiTrouble(true); throw caught; }
       installStudent(data.student);
       if (data.themeFilled) {
         notify('대화를 바탕으로 ‘내 노래의 주제와 분위기’를 채웠어요. 마음에 맞게 고쳐 보세요.', 'success');
@@ -272,10 +284,22 @@ export default function Student({ notify = () => {} }) {
   async function restartChat() {
     if (!window.confirm(`지금까지의 대화${student.themeAuto ? '와 대화로 채운 주제' : ''}를 지우고 처음부터 다시 이야기할까요? 대화 스타일도 다시 고를 수 있어요.`)) return;
     await run('restart', async () => {
-      await save({ chat: [], chatOptions: [], chatMode: '', ...(student.themeAuto ? { theme: '', themeAuto: false } : {}) });
+      await save({ chat: [], chatOptions: [], chatMode: '', chatTurns: 0, chatLimit: CHAT_TURN_BLOCK, ...(student.themeAuto ? { theme: '', themeAuto: false } : {}) });
       setChatInput('');
       notify('대화를 새로 시작해요. 대화 스타일과 소재를 다시 골라 보세요.', 'success');
     });
+  }
+  async function extendChat() {
+    await run('extend', async () => {
+      await save({ chatLimit: Math.min(CHAT_MAX_TURNS, chatLimitOf(student) + CHAT_TURN_BLOCK) });
+      notify(`좋아요, ${CHAT_TURN_BLOCK}번 더 이야기할 수 있어요.`, 'success');
+      setTimeout(() => document.getElementById('theme-chat')?.focus(), 80);
+    });
+  }
+  function finishChat() {
+    setTimeout(() => themeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+    setThemeFlash(true); setTimeout(() => setThemeFlash(false), 2400);
+    notify('대화를 마무리했어요. 아래 주제를 확인하고 다음 단계로 가요.', 'success');
   }
   async function pickMode(chatMode) {
     await run('mode', async () => { await save({ chatMode }); });
@@ -314,7 +338,7 @@ export default function Student({ notify = () => {} }) {
       studentToken.clear();
       studentRef.current = null; pendingRef.current = {}; conflictRef.current = false;
       setStudent(null); setRoom(null); setError(null); setSunoDraft(null); setConflicted(false); setJoinCode(code);
-      notify('나갔어요. 이어서 하려면 참여 코드나 식별 번호로 다시 들어오세요.', 'info');
+      notify('나갔어요. 이어서 하려면 같은 참여 코드·학번·이름으로 다시 들어오세요.', 'info');
     });
   }
   async function reloadLatest() {
@@ -335,7 +359,10 @@ export default function Student({ notify = () => {} }) {
     edit({ conceptSeen: [...seen, id] });
     save().catch(caught => setError(failure(caught)));
     const title = curriculum.find(unit => unit.id === id)?.title;
-    notify(`‘${title}’ 개념을 끝까지 봤어요. ✓`, 'success');
+    const nextId = (studentRef.current?.selectedGrammar || []).find(other => other !== id && !seen.includes(other));
+    const nextTitle = curriculum.find(unit => unit.id === nextId)?.title;
+    notify(nextTitle ? `‘${title}’ 개념 완료 ✓ 위에서 ‘${nextTitle}’을 눌러 이어서 봐요.` : `‘${title}’ 개념을 끝까지 봤어요. ✓ 이제 이해 퀴즈로 가요.`, 'success');
+    if (nextId) { setNudge(nextId); setTimeout(() => conceptTabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 900); }
   }, [edit, save, curriculum, notify]);
 
   async function submitQuiz(unit) {
@@ -343,23 +370,44 @@ export default function Student({ notify = () => {} }) {
       await save();
       const answers = unit.quiz.map((question, index) => quizAnswers[unit.id]?.[index] ?? -1);
       const data = await api('submitQuiz', { grammarId: unit.id, answers, state: presenceState() });
+      setQuizUnitId(unit.id);
       setQuizFeedback(previous => ({ ...previous, [unit.id]: data }));
       installStudent(data.student);
       notify(data.passed ? `${unit.title} 퀴즈 통과! (${data.score}점)` : `${data.score}점이에요. 해설을 읽고 다시 도전해 보세요.`, data.passed ? 'success' : 'info');
-      window.requestAnimationFrame(() => document.getElementById('quiz-result')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      const nextId = data.passed && (data.student.selectedGrammar || []).find(id => id !== unit.id && !data.student.quizResults?.[id]?.passed);
+      if (nextId) { setNudge(nextId); setTimeout(() => quizTabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); }
+      else window.requestAnimationFrame(() => document.getElementById('quiz-result')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
     });
   }
   function retryQuiz(unit) { setQuizAnswers(previous => ({ ...previous, [unit.id]: [] })); setQuizFeedback(previous => ({ ...previous, [unit.id]: null })); }
   async function loadPractice(unit) {
     await run('practice', async () => { const data = await api('worksheetAnswers', { grammarId: unit.id }); setPractice(previous => ({ ...previous, [unit.id]: data.items })); });
   }
-  async function coach(question) {
+  async function coach() {
     await run('coach', async () => {
       await save();
-      const data = await api('ai', { mode: 'coach', state: presenceState(), ...(question ? { input: question } : {}) });
+      const data = await api('ai', { mode: 'coach', state: presenceState() });
       installStudent(data.student);
-      notify(data.round.passed ? '고른 문법을 모두 바르게 썼어요! 다음 단계로 갈 수 있어요.' : '힌트를 보고 가사를 고친 뒤 다시 점검받아 보세요.', data.round.passed ? 'success' : 'info');
+      if (data.unchanged) notify('가사가 그대로라 결과도 그대로예요. ✗ 표시된 줄을 고친 뒤 다시 점검받아요.', 'info');
+      else notify(data.round.passed ? '고른 문법을 모두 바르게 썼어요! 다음 단계로 갈 수 있어요.' : '✗ 표시된 줄만 고치면 돼요.', data.round.passed ? 'success' : 'info');
     });
+  }
+  async function askLine(line, question) {
+    const data = await run('coach', async () => {
+      await save();
+      const result = await api('ai', { mode: 'ask', line, input: question, state: presenceState() });
+      installStudent(result.student);
+      return result;
+    });
+    return Boolean(data);
+  }
+  function replaceEnglishLine(oldLine, newLine) {
+    const rows = String(student.englishLyrics || '').split('\n');
+    const at = rows.findIndex(row => normalizeLyrics(row) === normalizeLyrics(oldLine));
+    if (at < 0) { notify('그 줄을 찾지 못했어요. 위 영어 가사 칸에서 직접 고쳐 주세요.', 'error'); return; }
+    rows[at] = newLine;
+    edit({ englishLyrics: rows.join('\n') });
+    notify('고친 줄을 가사에 넣었어요. ‘다시 점검받기’를 눌러 확인해요.', 'success');
   }
   async function previewFill(target) {
     await run('fill', async () => {
@@ -392,12 +440,16 @@ export default function Student({ notify = () => {} }) {
   const sunoValue = sunoDraft ?? student.sunoUrl ?? '';
   const sunoValid = !tidy(sunoValue) || SUNO.test(tidy(sunoValue));
   const guideLayout = wide && ![STAGE.SHEET, STAGE.QUIZ, STAGE.ENGLISH].includes(view) ? 'side' : 'top';
-  const turns = (student.chat || []).filter(message => message.role === 'user').length;
+  const grammarOpen = !hasAi || preview || skipRec || recommendations.length > 0 || (student.selectedGrammar || []).length > 0;
+  const turns = chatTurnsOf(student);
+  const turnLimit = chatLimitOf(student);
+  const atLimit = hasAi && turns >= turnLimit;
+  const blockStart = turnLimit - CHAT_TURN_BLOCK;
   const chatMode = CHAT_MODE_OPTIONS.find(mode => mode.id === student.chatMode) || CHAT_MODE_OPTIONS[1];
   const nextBlock = {
-    [STAGE.THEME]: !tidy(student.theme) && '주제와 분위기를 한두 문장으로 적어 주세요.',
+    [STAGE.THEME]: hasAi && !aiTrouble && turns < CHAT_MIN_TURNS ? `도우미와 ${CHAT_MIN_TURNS}번 이상 이야기해 주세요 (${turns}/${CHAT_MIN_TURNS}).` : !tidy(student.theme) && '주제와 분위기를 한두 문장으로 적어 주세요.',
     [STAGE.KOREAN]: !koReady(student.koreanLyrics) && '한국어 가사를 4줄 이상, 40자 이상 써 주세요.',
-    [STAGE.GRAMMAR]: (student.selectedGrammar || []).length < MIN_GRAMMAR && `문법을 ${MIN_GRAMMAR}가지 이상 골라 주세요.`,
+    [STAGE.GRAMMAR]: !grammarOpen ? '먼저 ‘AI 추천 받기’를 눌러 주세요.' : (student.selectedGrammar || []).length < MIN_GRAMMAR && `문법을 ${MIN_GRAMMAR}가지 이상 골라 주세요.`,
     [STAGE.SHEET]: !conceptsDone && '고른 문법마다 개념 슬라이드를 마지막 장까지 넘겨 보세요.',
     [STAGE.QUIZ]: !quizzesDone && `모든 문법 퀴즈에서 ${QUIZ_PASS}점 이상 받으면 열려요.`,
     [STAGE.ENGLISH]: !enReady(student.englishLyrics) ? '영어 가사를 4줄 이상 써 주세요.' : !checkState.passed && CHECK_HINT[checkState.status],
@@ -460,11 +512,14 @@ export default function Student({ notify = () => {} }) {
               {(student.chat || []).map((message, index) => <div key={index} className={`chat-bubble ${message.role === 'user' ? 'user' : 'assistant'}`}><small>{message.role === 'user' ? '나' : `${chatMode.icon} ${chatMode.label}`}</small><p className="pre-wrap">{message.content}</p></div>)}
               {pendingChat && <div className="chat-bubble user pending"><small>나</small><p className="pre-wrap">{pendingChat}</p></div>}
               {busy === 'chat' && <div className="chat-bubble assistant typing" role="status" aria-label="답을 쓰는 중"><span /><span /><span /></div>}
-              {!busy && lastAssistant && (student.chatOptions || []).length > 0 && <div className="quick-replies" aria-label="눌러서 답하기">{student.chatOptions.map(option => <button type="button" key={option} className="quick-reply" onClick={() => sendChat(option)}>{option}</button>)}</div>}
+              {!busy && !atLimit && lastAssistant && (student.chatOptions || []).length > 0 && <div className="quick-replies" aria-label="눌러서 답하기">{student.chatOptions.map(option => <button type="button" key={option} className="quick-reply" onClick={() => sendChat(option)}>{option}</button>)}</div>}
               <span ref={chatEndRef} />
             </div>
-            <form className="chat-composer" onSubmit={event => { event.preventDefault(); sendChat(chatInput); }}><label className="sr-only" htmlFor="theme-chat">도우미에게 할 말</label><input id="theme-chat" value={chatInput} onChange={event => setChatInput(event.target.value)} placeholder={turns ? '내 생각을 자유롭게 적어요' : '예: 졸업을 앞둔 우리 반에게 하고 싶은 말이 있어요'} maxLength={1000} disabled={!!busy} /><button className="btn primary" disabled={!!busy || !tidy(chatInput)}>보내기</button></form>
-            <div className="chat-meta"><div className="turn-meter" aria-label={`대화 ${Math.min(turns, THEME_AFTER_TURNS)}/${THEME_AFTER_TURNS}`}>{Array.from({ length: THEME_AFTER_TURNS }, (_, i) => <span key={i} className={i < turns ? 'on' : ''} />)}<small>{turns < THEME_AFTER_TURNS ? `${THEME_AFTER_TURNS}번 이야기하면 주제와 분위기를 정리해 줘요 (${turns}/${THEME_AFTER_TURNS})` : '대화로 주제를 정리했어요. 더 이야기하면 계속 다듬어져요.'}</small></div><button type="button" className="btn small ghost" onClick={restartChat} disabled={!!busy}>↺ 대화 다시 시작하기</button></div>
+            {atLimit ? <div className="chat-limit" role="group" aria-label="대화 계속하기">
+              <p><b>{turns}번 이야기했어요.</b> 대화를 더 이어갈까요, 여기서 마무리할까요?</p>
+              <div className="row wrap">{turns < CHAT_MAX_TURNS && <button type="button" className="btn primary" disabled={!!busy} onClick={extendChat}>💬 이어서 이야기하기 (+{CHAT_TURN_BLOCK}번)</button>}<button type="button" className="btn" disabled={!!busy} onClick={finishChat}>✅ 여기서 마무리하기</button></div>
+            </div> : <form className="chat-composer" onSubmit={event => { event.preventDefault(); sendChat(chatInput); }}><label className="sr-only" htmlFor="theme-chat">도우미에게 할 말</label><input id="theme-chat" value={chatInput} onChange={event => setChatInput(event.target.value)} placeholder={turns ? '내 생각을 자유롭게 적어요' : '예: 졸업을 앞둔 우리 반에게 하고 싶은 말이 있어요'} maxLength={1000} disabled={!!busy} /><button className="btn primary" disabled={!!busy || !tidy(chatInput)}>보내기</button></form>}
+            <div className="chat-meta"><div className="turn-meter" aria-label={`대화 ${turns}/${turnLimit}`}>{Array.from({ length: CHAT_TURN_BLOCK }, (_, i) => <span key={i} className={`${i < turns - blockStart ? 'on' : ''} ${blockStart === 0 && i === CHAT_MIN_TURNS - 1 ? 'goal' : ''}`} />)}<small>{turns < CHAT_MIN_TURNS ? `최소 ${CHAT_MIN_TURNS}번 이야기하면 주제와 분위기를 정리해 줘요 (${turns}/${CHAT_MIN_TURNS})` : atLimit ? `대화 ${turns}번 · 이어갈지 골라요` : `대화 ${turns} / ${turnLimit}번 · 충분하면 아래 주제를 확인하고 넘어가도 돼요`}</small></div><button type="button" className="btn small ghost" onClick={restartChat} disabled={!!busy}>↺ 대화 다시 시작하기</button></div>
           </div>
           : <div className="stack"><div className="notice subtle">이 수업은 AI 도우미 없이 진행해요. 소재를 고르고 아래 질문에 답하듯 주제를 정리해 보세요.</div><TopicPicker onPick={pickTopic} disabled={!!busy} compact /><ul className="question-list">{TOPIC_QUESTIONS.map(question => <li key={question}>{question}</li>)}</ul></div>}
           <div ref={themeRef} className={`theme-field ${themeFlash ? 'flash' : ''}`}><label className="field emphasis">내 노래의 주제와 분위기{student.themeAuto && <span className="badge auto">✨ 대화로 채움 · 자유롭게 고쳐요</span>}<textarea rows="3" value={student.theme || ''} onChange={event => edit({ theme: event.target.value, themeAuto: false })} maxLength={500} placeholder="누구에게, 어떤 장면과 마음을, 어떤 분위기로 전하고 싶은지 한두 문장으로 정리해요." /></label></div>
@@ -482,28 +537,34 @@ export default function Student({ notify = () => {} }) {
         {view === STAGE.GRAMMAR && <div className="stack">
           <p className="section-lead">내 이야기를 영어로 표현할 도구를 골라요.</p>
           <p className="muted">영어 가사에 쓸 문법을 <strong>2가지 이상</strong> 골라 주세요. 고른 문법은 개념 익히기와 퀴즈를 거쳐, <strong>영어 가사에 꼭 넣어야</strong> 해요. 문법 점검을 통과해야 노래 다듬기로 넘어가요.</p>
-          <div className="select-bar"><span className={`badge ${(student.selectedGrammar || []).length >= MIN_GRAMMAR ? 'success' : ''}`}>{(student.selectedGrammar || []).length}개 선택 · 최소 {MIN_GRAMMAR}개 · 최대 {MAX_GRAMMAR}개</span>{hasAi && <button type="button" className="btn small" disabled={!!busy || !tidy(student.koreanLyrics)} onClick={() => ai('recommend')}>{busy === 'recommend' ? '가사와 문법을 연결하는 중…' : '✨ 내 가사로 AI 추천 받기'}</button>}</div>
-          {recommendations.length > 0 && <div className="recommendation-list"><h3>내 가사에 먼저 써 보면 좋은 표현 <small className="muted">· 참고만 하고, 선택은 내가</small></h3>{recommendations.map((recommendation, index) => { const item = curriculum.find(unit => unit.id === recommendation.id); return item ? <div className="recommendation" key={recommendation.id}><span className="recommendation-rank">{index + 1}</span><div><strong>{item.title}</strong><p>{recommendation.reason}</p></div></div> : null; })}</div>}
+          {hasAi && <section className={`rec-cta ${recommendations.length ? 'done' : ''}`}>
+            <div className="rec-cta-text"><span className="rec-step">1</span><div><strong>먼저 내 가사로 AI 추천 받기</strong><p>AI가 내 한국어 가사를 읽고, 영어로 옮길 때 쓰기 좋은 문법을 골라 줘요. 추천을 받으면 아래 <b>1~8과 문법 목록</b>이 열려요.</p></div></div>
+            <button type="button" className={`btn ${recommendations.length ? '' : 'primary lg'}`} disabled={!!busy || !tidy(student.koreanLyrics)} onClick={() => ai('recommend')}>{busy === 'recommend' ? '가사와 문법을 연결하는 중…' : recommendations.length ? '↺ 다시 추천 받기' : '✨ 내 가사로 AI 추천 받기'}</button>
+          </section>}
+          {recommendations.length > 0 && <div className="recommendation-list" id="rec-list"><h3>내 가사에 먼저 써 보면 좋은 표현 <small className="muted">· 참고만 하고, 선택은 내가</small></h3>{recommendations.map((recommendation, index) => { const item = curriculum.find(unit => unit.id === recommendation.id); return item ? <div className="recommendation" key={recommendation.id}><span className="recommendation-rank">{index + 1}</span><div><strong>{item.title}</strong><p>{recommendation.reason}</p></div></div> : null; })}</div>}
+          {!grammarOpen ? <div className="grammar-locked"><span aria-hidden="true">🔒</span><p><b>2. 문법 고르기</b> — AI 추천을 받으면 1~8과 문법 {curriculum.length || 16}가지가 열려요.</p>{aiTrouble && <button type="button" className="btn small" onClick={() => setSkipRec(true)}>AI가 응답하지 않아요 · 추천 없이 직접 고르기</button>}</div> : <>
+          <div className="select-bar"><span className={`badge ${(student.selectedGrammar || []).length >= MIN_GRAMMAR ? 'success' : ''}`}>{hasAi ? '2. ' : ''}{(student.selectedGrammar || []).length}개 선택 · 최소 {MIN_GRAMMAR}개 · 최대 {MAX_GRAMMAR}개</span></div>
           {!curriculum.length && <div className="notice" role="status">문법 자료를 불러오고 있어요…</div>}
           <div className="grammar-grid">{curriculum.map(item => { const checked = (student.selectedGrammar || []).includes(item.id); const rank = recommendations.findIndex(rec => rec.id === item.id); const full = !checked && (student.selectedGrammar || []).length >= MAX_GRAMMAR; return <label className={`grammar-card ${checked ? 'selected' : ''} ${full ? 'dim' : ''}`} key={item.id}>
             <div className="grammar-card-top"><span className="lesson-tag">{item.lesson}과{rank >= 0 ? ` · 추천 ${rank + 1}` : ''}</span><input type="checkbox" checked={checked} disabled={!!busy || full} onChange={() => edit({ selectedGrammar: checked ? student.selectedGrammar.filter(id => id !== item.id) : [...(student.selectedGrammar || []), item.id] })} /></div>
             <strong>{item.title}</strong><p>{item.short}</p><code>{item.form}</code>{item.lyricExample && <small className="lyric-hint" lang="en">♪ {item.lyricExample.en}</small>}
-          </label>; })}</div>
+          </label>; })}</div></>}
           {stepFooter(STAGE.SHEET, '개념 익히기로 →')}
         </div>}
 
         {view === STAGE.SHEET && <div className="stack">
           <p className="section-lead">한눈에 보는 개념 카드로 문법을 익혀요.</p>
           <p className="muted small">📝 종이 학습지를 옆에 두고, 슬라이드의 공식과 예문을 옮겨 적으며 넘겨 보세요. 마지막 장까지 보면 ✓가 생겨요.</p>
-          <UnitTabs label="개념을 볼 문법" units={selected} current={conceptUnit} onSelect={setConceptUnitId} status={item => ({ done: (student.conceptSeen || []).includes(item.id), text: (student.conceptSeen || []).includes(item.id) ? '확인' : '' })} />
+          <UnitTabs ref={conceptTabsRef} nudge={nudge} label="개념을 볼 문법" units={selected} current={conceptUnit} onSelect={id => { setConceptUnitId(id); setNudge(''); }} status={item => ({ done: (student.conceptSeen || []).includes(item.id), text: (student.conceptSeen || []).includes(item.id) ? '확인' : '' })} />
           {conceptUnit && <ConceptDeck key={conceptUnit.id} unit={conceptUnit} seen={(student.conceptSeen || []).includes(conceptUnit.id)} onFinish={markConceptSeen} />}
-          {conceptUnit && (student.conceptSeen || []).includes(conceptUnit.id) && !conceptsDone && <button type="button" className="btn" onClick={() => setConceptUnitId(selected.find(item => !(student.conceptSeen || []).includes(item.id))?.id || '')}>다음 문법 개념 보기 →</button>}
+          {conceptUnit && (student.conceptSeen || []).includes(conceptUnit.id) && !conceptsDone && <button type="button" className="btn primary" onClick={() => { setConceptUnitId(selected.find(item => !(student.conceptSeen || []).includes(item.id))?.id || ''); setNudge(''); conceptTabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>다음 문법 개념 보기 ↑</button>}
           {stepFooter(STAGE.QUIZ, '이해 퀴즈 풀기 →')}
         </div>}
 
         {view === STAGE.QUIZ && <div className="stack">
           <p className="section-lead">문법마다 객관식 10문제! {QUIZ_PASS}점 이상이면 통과예요.</p>
-          <UnitTabs label="퀴즈를 풀 문법" units={selected} current={quizUnit} onSelect={setQuizUnitId} status={item => { const result = student.quizResults?.[item.id]; return { done: Boolean(result?.passed), text: result ? `${result.score}점` : '' }; }} />
+          <UnitTabs ref={quizTabsRef} nudge={nudge} label="퀴즈를 풀 문법" units={selected} current={quizUnit} onSelect={id => { setQuizUnitId(id); setNudge(''); }} status={item => { const result = student.quizResults?.[item.id]; return { done: Boolean(result?.passed), text: result ? `${result.score}점` : '' }; }} />
+          {nudge && selected.some(item => item.id === nudge) && quizUnit?.id !== nudge && <div className="next-set" role="status"><span>✓ <b>{quizUnit.title}</b> 통과! 다음은 <b>{selected.find(item => item.id === nudge)?.title}</b> 퀴즈예요.</span><button type="button" className="btn small primary" onClick={() => { setQuizUnitId(nudge); setNudge(''); }}>다음 퀴즈 풀기 →</button></div>}
           {quizUnit && <div className="quiz-area" key={quizUnit.id}>
             <div className="sheet-head"><div><span className="eyebrow">{quizUnit.lesson}과 · 객관식 10문항</span><h2>{quizUnit.title}</h2></div><span className={`badge ${quizRecord?.passed ? 'success' : ''}`}>{quizRecord ? `최고 ${quizRecord.score}점 · ${quizRecord.passed ? '통과' : '도전 중'}` : `${answered} / ${quizUnit.quiz.length} 답함`}</span></div>
             {quizLocked ? <div className="notice">이 문법의 <strong>개념 슬라이드</strong>를 먼저 끝까지 봐 주세요. <button type="button" className="text-button" onClick={() => { setConceptUnitId(quizUnit.id); goTo(STAGE.SHEET); }}>개념 익히기로 가기</button></div> : <>
@@ -526,20 +587,22 @@ export default function Student({ notify = () => {} }) {
           <div className="grammar-hints">{selected.map(item => <div className="grammar-hint" key={item.id}><strong>{item.title}</strong><code>{item.form}</code>{item.lyricExample && <small lang="en">예: {item.lyricExample.en}</small>}</div>)}</div>
           <div className="lyric-pair"><div className="lyric-reference"><span className="eyebrow">VERSE 1 · 한국어</span><p className="pre-wrap">{student.koreanLyrics}</p></div><label className="field">VERSE 2 · 영어 가사<textarea className="lyric-editor" rows="10" lang="en" spellCheck value={student.englishLyrics || ''} maxLength={2000} onChange={event => edit({ englishLyrics: event.target.value })} placeholder={'4~8줄의 영어 가사를 직접 써 보세요.\n고른 문법을 한 줄에 하나씩 넣어 봐요.'} /></label></div>
           <LengthMeter text={student.englishLyrics} language="en" />
-          {enReady(student.englishLyrics) ? <CoachPanel units={selected} rounds={student.coach || []} checkState={checkState} busy={busy === 'coach'} hasAi={hasAi} preview={preview} onCheck={coach} /> : <div className="notice subtle">영어 가사를 4줄 이상 쓰면 <b>문법 점검</b>이 열려요.</div>}
+          {enReady(student.englishLyrics) ? <CoachPanel units={selected} rounds={student.coach || []} lyrics={student.englishLyrics} questions={student.lineQuestions || []} checkState={checkState} busy={busy === 'coach'} hasAi={hasAi} preview={preview} onCheck={coach} onAsk={askLine} onReplaceLine={replaceEnglishLine} /> : <div className="notice subtle">영어 가사를 4줄 이상 쓰면 <b>문법 점검</b>이 열려요.</div>}
           {stepFooter(STAGE.POLISH, '노래에 맞게 다듬기 →')}
         </div>}
 
         {view === STAGE.POLISH && <div className="stack">
           <p className="section-lead">내 노래의 색깔을 고르고, 가사에 리듬을 입혀요.</p>
+          {tidy(student.koreanLyrics) && tidy(student.englishLyrics) && <details className="rhyme-panel"><summary>🎯 내가 쓴 1·2절의 라임 먼저 보기</summary><RhymeLegend /><RhymeView text={songText(student)} /></details>}
           <section className="style-box"><div className="style-box-head"><h3>🎹 음악 스타일 고르기 · Suno Styles</h3><button type="button" className="btn small ghost" disabled={!tidy(student.musicStyle)} onClick={() => copy(student.musicStyle)}>스타일 복사</button></div>
             <StylePicker value={student.musicStyle || ''} disabled={!!busy} onChange={musicStyle => edit({ musicStyle })} />
             <label className="field">완성된 Style 문장 · 직접 고쳐 써도 돼요<textarea rows="2" className="style-output" lang="en" value={student.musicStyle || ''} maxLength={1000} onChange={event => edit({ musicStyle: event.target.value })} placeholder="위에서 칩을 고르면 자동으로 채워져요." /></label>
           </section>
           <label className="field emphasis">노래 제목<input value={student.songTitle || ''} maxLength={100} onChange={event => edit({ songTitle: event.target.value })} placeholder="고른 분위기에 어울리는 제목을 붙여 주세요" /></label>
-          <div className="row wrap"><button type="button" className="btn" disabled={!!busy} onClick={() => { if (!tidy(student.finalLyrics) || window.confirm('지금 편집 중인 최종 가사를 원본 1·2절로 바꿀까요?')) edit({ finalLyrics: songText(student) }); }}>내 1·2절 불러오기</button>{hasAi && <button type="button" className="btn" disabled={!!busy || !enReady(student.englishLyrics)} onClick={() => ai('polish')}>{busy === 'polish' ? '리듬을 살펴보는 중…' : '✨ 가사 다듬기 3가지 제안'}</button>}</div>
-          {polish?.versions?.length > 0 && <PolishCards versions={polish.versions} current={student.finalLyrics} appliedIndex={polish.applied} canUndo={polish.before !== null && polish.before !== undefined} onApply={applyPolish} onUndo={undoPolish} />}
+          <div className="row wrap"><button type="button" className="btn" disabled={!!busy} onClick={() => { if (!tidy(student.finalLyrics) || window.confirm('지금 편집 중인 최종 가사를 원본 1·2절로 바꿀까요?')) edit({ finalLyrics: songText(student) }); }}>내 1·2절 불러오기</button>{hasAi && <button type="button" className="btn" disabled={!!busy || !enReady(student.englishLyrics)} onClick={() => ai('polish')}>{busy === 'polish' ? '라임과 박자를 맞춰 보는 중… (최대 30초)' : '✨ 가사 다듬기 3가지 제안 (라임·박자·단어)'}</button>}</div>
+          {polish?.versions?.length > 0 && <PolishCards versions={polish.versions} original={polish.original || songText(student)} current={student.finalLyrics} appliedIndex={polish.applied} canUndo={polish.before !== null && polish.before !== undefined} onApply={applyPolish} onUndo={undoPolish} />}
           <label className="field">최종 가사 · Lyrics<textarea className="lyric-editor tall" rows="16" value={student.finalLyrics || ''} maxLength={5000} onChange={event => edit({ finalLyrics: event.target.value })} placeholder={songText(student)} /><small className="muted">[Verse 1] 아래에 한국어, [Verse 2] 아래에 영어를 넣어요.</small></label>
+          {tidy(student.finalLyrics) && <details className="rhyme-panel" open><summary>🎯 내 가사 라임·박자 보기</summary><RhymeLegend /><RhymeView text={student.finalLyrics} /><small className="muted">같은 색 끝말이 2줄 이상이면 라임이 있는 거예요. 짝이 되는 줄의 음절 수가 비슷하면 부르기 편해요.</small></details>}
           {hasAi && <details className="rhyme-tool"><summary>끝말이 고민될 때 · 라임 도우미</summary><div className="chat-composer"><label className="sr-only" htmlFor="rhyme-word">라임을 찾을 단어</label><input id="rhyme-word" value={rhymeWord} maxLength={100} onChange={event => setRhymeWord(event.target.value)} placeholder="한국어 또는 영어 단어" /><button type="button" className="btn" disabled={!!busy || !tidy(rhymeWord)} onClick={() => ai('rhyme', tidy(rhymeWord))}>라임 찾기</button></div>{aiResult.rhyme && <p className="pre-wrap">{aiResult.rhyme}</p>}</details>}
           {stepFooter(STAGE.SUBMIT, '점검하고 Suno로 노래 만들기 →')}
         </div>}

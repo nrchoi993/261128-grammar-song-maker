@@ -1,6 +1,7 @@
 // Suno Style 선택 도우미 (2027 업데이트판).
 // 기반: 이전 GAS 버전의 분위기·장르·악기·보컬·템포 칩. Suno v6 세대 기준으로 정리했어요.
 // Suno는 Style 칸의 앞쪽 단어를 더 강하게 반영하므로 장르 → 분위기 → 악기 → 보컬 → 빠르기 → 마무리 순서로 이어 붙입니다.
+// 2026년 11월 Suno 웹(Advanced → Styles)은 쉼표로 나눈 짧은 태그를 칩으로 보여 줘서, 값도 짧은 태그로 맞췄어요.
 
 export const STYLE_GROUPS = [
   { id: 'genre', label: '장르', hint: '1개 고르기', max: 1, items: [
@@ -8,7 +9,7 @@ export const STYLE_GROUPS = [
     { value: 'bright pop', ko: '밝은 팝', desc: '누구나 따라 부르기 쉬운 대중적인 팝' },
     { value: 'indie pop', ko: '인디 팝', desc: '담백하고 감성적인 밴드 느낌의 팝' },
     { value: 'bedroom pop', ko: '베드룸 팝', desc: '방에서 녹음한 듯 포근하고 소박한 팝' },
-    { value: 'emotional ballad', ko: '발라드', desc: '느리고 감성적인 고백 노래' },
+    { value: 'ballad', ko: '발라드', desc: '느리고 감성적인 고백 노래' },
     { value: 'R&B', ko: 'R&B', desc: '부드러운 그루브와 리듬감 있는 보컬' },
     { value: 'city pop', ko: '시티팝', desc: '80년대 도시 밤 느낌의 세련된 팝' },
     { value: 'hip hop', ko: '힙합', desc: '비트 위에 리듬감 있는 랩' },
@@ -20,7 +21,7 @@ export const STYLE_GROUPS = [
     { value: 'synthwave', ko: '신스웨이브', desc: '80년대 신시사이저 레트로 사운드' },
     { value: 'jazz', ko: '재즈', desc: '스윙 리듬과 피아노·브라스' },
     { value: 'musical theater', ko: '뮤지컬', desc: '이야기를 들려주는 뮤지컬 넘버' },
-    { value: 'cinematic orchestral', ko: '영화 음악', desc: '오케스트라의 웅장한 영화 음악' },
+    { value: 'cinematic', ko: '영화 음악', desc: '오케스트라의 웅장한 영화 음악' },
     { value: 'afrobeats', ko: '아프로비츠', desc: '통통 튀는 리듬의 아프리카 팝' },
   ] },
   { id: 'mood', label: '분위기', hint: '최대 2개', max: 2, items: [
@@ -41,51 +42,53 @@ export const STYLE_GROUPS = [
     { value: 'piano', ko: '피아노', desc: '피아노 멜로디 중심' },
     { value: 'acoustic guitar', ko: '통기타', desc: '따뜻한 통기타 소리' },
     { value: 'electric guitar', ko: '일렉 기타', desc: '밴드 느낌의 전기 기타' },
-    { value: 'punchy drums', ko: '드럼', desc: '박자가 또렷한 드럼' },
+    { value: 'drums', ko: '드럼', desc: '박자가 또렷한 드럼' },
     { value: '808 bass', ko: '808 베이스', desc: '힙합의 묵직한 저음' },
-    { value: 'synth pads', ko: '신스', desc: '부드러운 전자음 배경' },
+    { value: 'synth', ko: '신스', desc: '부드러운 전자음 배경' },
     { value: 'strings', ko: '현악기', desc: '바이올린·첼로' },
     { value: 'ukulele', ko: '우쿨렐레', desc: '통통 튀는 귀여운 소리' },
-    { value: 'hand claps', ko: '박수 소리', desc: '함께 치는 박수 리듬' },
-    { value: 'brass section', ko: '브라스', desc: '트럼펫 등 금관악기' },
+    { value: 'claps', ko: '박수 소리', desc: '함께 치는 박수 리듬' },
+    { value: 'brass', ko: '브라스', desc: '트럼펫 등 금관악기' },
     { value: 'glockenspiel', ko: '실로폰', desc: '반짝이는 종소리' },
   ] },
   { id: 'vocal', label: '보컬', hint: '1개 고르기', max: 1, items: [
-    { value: 'bright female vocals', ko: '맑은 여성 보컬', desc: '밝고 깨끗한 여성 목소리' },
-    { value: 'warm male vocals', ko: '따뜻한 남성 보컬', desc: '부드러운 남성 목소리' },
-    { value: 'soft breathy vocals', ko: '속삭이는 보컬', desc: '숨결이 느껴지는 잔잔한 목소리' },
-    { value: 'powerful belting vocals', ko: '파워 보컬', desc: '시원하게 내지르는 목소리' },
-    { value: 'male and female duet', ko: '남녀 듀엣', desc: '두 사람이 주고받는 노래' },
-    { value: 'group vocals, sing-along', ko: '단체 합창', desc: '반 친구들이 함께 부르는 느낌' },
-    { value: 'rhythmic rap verses', ko: '랩', desc: '리듬감 있는 랩 파트' },
+    { value: 'female vocals', ko: '여성 보컬', desc: '밝고 깨끗한 여성 목소리' },
+    { value: 'male vocals', ko: '남성 보컬', desc: '부드러운 남성 목소리' },
+    { value: 'soft vocals', ko: '속삭이는 보컬', desc: '숨결이 느껴지는 잔잔한 목소리' },
+    { value: 'powerful vocals', ko: '파워 보컬', desc: '시원하게 내지르는 목소리' },
+    { value: 'duet', ko: '남녀 듀엣', desc: '두 사람이 주고받는 노래' },
+    { value: 'group vocals', ko: '단체 합창', desc: '반 친구들이 함께 부르는 느낌' },
+    { value: 'rap', ko: '랩', desc: '리듬감 있는 랩 파트' },
   ] },
   { id: 'tempo', label: '빠르기', hint: '1개 고르기', max: 1, items: [
-    { value: 'slow tempo, 70 BPM', ko: '느리게', desc: '발라드·잔잔한 노래 (약 70 BPM)' },
-    { value: 'mid tempo, 100 BPM', ko: '보통', desc: '걷는 속도 (약 100 BPM)' },
-    { value: 'fast tempo, 128 BPM', ko: '빠르게', desc: '댄스·신나는 노래 (약 128 BPM)' },
+    { value: 'slow tempo', ko: '느리게', desc: '발라드·잔잔한 노래 (약 70 BPM)' },
+    { value: 'mid-tempo', ko: '보통', desc: '걷는 속도 (약 100 BPM)' },
+    { value: 'fast tempo', ko: '빠르게', desc: '댄스·신나는 노래 (약 128 BPM)' },
   ] },
   { id: 'extra', label: '마무리', hint: '선택 · 최대 3개', max: 3, items: [
-    { value: 'Korean and English bilingual lyrics', ko: '한영 가사', desc: '1절 한국어·2절 영어를 자연스럽게 부르도록' },
-    { value: 'clear pronunciation', ko: '또렷한 발음', desc: '가사가 잘 들리도록' },
-    { value: 'catchy sing-along chorus', ko: '따라 부르기 쉬운 후렴', desc: '한 번 들으면 기억나는 후렴' },
-    { value: 'clean modern production', ko: '깔끔한 사운드', desc: '요즘 노래처럼 선명한 소리' },
-    { value: 'live band feel', ko: '라이브 밴드 느낌', desc: '공연장에서 연주하는 느낌' },
-    { value: 'school graduation song', ko: '졸업식 노래', desc: '졸업·작별의 분위기' },
+    { value: 'bilingual Korean English', ko: '한영 가사', desc: '1절 한국어·2절 영어를 자연스럽게 부르도록' },
+    { value: 'clear vocals', ko: '또렷한 발음', desc: '가사가 잘 들리도록' },
+    { value: 'catchy chorus', ko: '따라 부르기 쉬운 후렴', desc: '한 번 들으면 기억나는 후렴' },
+    { value: 'clean production', ko: '깔끔한 사운드', desc: '요즘 노래처럼 선명한 소리' },
+    { value: 'live band', ko: '라이브 밴드 느낌', desc: '공연장에서 연주하는 느낌' },
+    { value: 'graduation song', ko: '졸업식 노래', desc: '졸업·작별의 분위기' },
   ] },
 ];
 
 export const STYLE_PRESETS = [
-  { name: '🎓 밝은 졸업송', values: ['bright pop', 'hopeful', 'bittersweet', 'piano', 'acoustic guitar', 'hand claps', 'group vocals, sing-along', 'mid tempo, 100 BPM', 'Korean and English bilingual lyrics', 'catchy sing-along chorus'] },
-  { name: '💜 감성 발라드', values: ['emotional ballad', 'warm', 'emotional', 'piano', 'strings', 'soft breathy vocals', 'slow tempo, 70 BPM', 'Korean and English bilingual lyrics', 'clear pronunciation'] },
-  { name: '⚡ 신나는 K-팝', values: ['K-pop', 'upbeat', 'confident', 'punchy drums', 'synth pads', '808 bass', 'bright female vocals', 'fast tempo, 128 BPM', 'Korean and English bilingual lyrics', 'catchy sing-along chorus'] },
-  { name: '☕ 로파이 공부 음악', values: ['lo-fi hip hop', 'calm', 'dreamy', 'piano', 'synth pads', 'soft breathy vocals', 'slow tempo, 70 BPM', 'clear pronunciation'] },
-  { name: '🏕️ 어쿠스틱 캠프', values: ['acoustic folk', 'warm', 'nostalgic', 'acoustic guitar', 'ukulele', 'hand claps', 'male and female duet', 'mid tempo, 100 BPM', 'live band feel'] },
-  { name: '🎸 청춘 밴드', values: ['pop punk', 'energetic', 'hopeful', 'electric guitar', 'punchy drums', 'powerful belting vocals', 'fast tempo, 128 BPM', 'live band feel'] },
+  { name: '🎓 밝은 졸업송', values: ['bright pop', 'hopeful', 'bittersweet', 'piano', 'acoustic guitar', 'claps', 'group vocals', 'mid-tempo', 'bilingual Korean English', 'catchy chorus'] },
+  { name: '💜 감성 발라드', values: ['ballad', 'warm', 'emotional', 'piano', 'strings', 'soft vocals', 'slow tempo', 'bilingual Korean English', 'clear vocals'] },
+  { name: '⚡ 신나는 K-팝', values: ['K-pop', 'upbeat', 'confident', 'drums', 'synth', '808 bass', 'female vocals', 'fast tempo', 'bilingual Korean English', 'catchy chorus'] },
+  { name: '☕ 로파이 공부 음악', values: ['lo-fi hip hop', 'calm', 'dreamy', 'piano', 'synth', 'soft vocals', 'slow tempo', 'clear vocals'] },
+  { name: '🏕️ 어쿠스틱 캠프', values: ['acoustic folk', 'warm', 'nostalgic', 'acoustic guitar', 'ukulele', 'claps', 'duet', 'mid-tempo', 'live band'] },
+  { name: '🎸 청춘 밴드', values: ['pop punk', 'energetic', 'hopeful', 'electric guitar', 'drums', 'powerful vocals', 'fast tempo', 'live band'] },
 ];
 
-const KNOWN = STYLE_GROUPS.flatMap(group => group.items.map(item => ({ ...item, group: group.id })));
 const norm = value => value.trim().toLowerCase();
-const findItem = term => KNOWN.find(item => norm(item.value) === norm(term));
+const KNOWN = STYLE_GROUPS.flatMap(group => group.items.map(item => ({ ...item, group: group.id })));
+export const LEGACY_STYLE = { 'emotional ballad': 'ballad', 'cinematic orchestral': 'cinematic', 'punchy drums': 'drums', 'synth pads': 'synth', 'brass section': 'brass', 'hand claps': 'claps', 'bright female vocals': 'female vocals', 'warm male vocals': 'male vocals', 'soft breathy vocals': 'soft vocals', 'powerful belting vocals': 'powerful vocals', 'male and female duet': 'duet', 'group vocals, sing-along': 'group vocals', 'rhythmic rap verses': 'rap', 'slow tempo, 70 BPM': 'slow tempo', 'mid tempo, 100 BPM': 'mid-tempo', 'fast tempo, 128 BPM': 'fast tempo', 'Korean and English bilingual lyrics': 'bilingual Korean English', 'clear pronunciation': 'clear vocals', 'catchy sing-along chorus': 'catchy chorus', 'clean modern production': 'clean production', 'live band feel': 'live band', 'school graduation song': 'graduation song' };
+const LEGACY = Object.fromEntries(Object.entries(LEGACY_STYLE).map(([key, value]) => [norm(key), value]));
+const findItem = term => KNOWN.find(item => norm(item.value) === norm(LEGACY[norm(term)] || term));
 
 /** Split a Style string into known chips (by group) and the learner's own words. */
 export function parseStyle(text) {
@@ -98,7 +101,8 @@ export function parseStyle(text) {
     const pairItem = pair && findItem(pair);
     if (pairItem) { chosen[pairItem.group].push(pairItem.value); index++; continue; }
     const item = findItem(terms[index]);
-    if (item) chosen[item.group].push(item.value); else custom.push(terms[index]);
+    if (item) { if (!chosen[item.group].includes(item.value)) chosen[item.group].push(item.value); }
+    else if (!/^\d{2,3}\s*bpm$/i.test(terms[index]) || !chosen.tempo.length) custom.push(terms[index]);
   }
   return { chosen, custom };
 }
@@ -128,3 +132,6 @@ export function describeChip(value) {
   const item = findItem(value);
   return item ? `${item.ko} · ${item.desc}` : '';
 }
+
+/** Number of comma-separated tags (Suno shows each tag as a chip). */
+export const styleTagCount = text => String(text || '').split(',').map(term => term.trim()).filter(Boolean).length;
