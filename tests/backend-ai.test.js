@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generate, validateRecommendations, promptFor } from '../server/ai.js';
-const units = ['g1','g2','g3','g4','g5','g6'].map(id=>({id,title:id,form:'form'}));
+import { generate, validateRecommendations, promptFor, validateChat, validateCoach } from '../server/ai.js';
+const units = ['g1','g2','g3','g4','g5','g6'].map(id=>({id,title:id,form:'form',points:['p']}));
 const ready = {theme:'친구와 꿈',koreanLyrics:'함께 걸어가요',englishLyrics:'If I were a star\nI would shine for you',selectedGrammar:['g1','g2','g3']};
 
 
@@ -13,12 +13,17 @@ test('malformed recommendation objects produce AI_FORMAT, not a database error',
 
 test('AI prompts omit stored student identity and preserve student authorship', () => {
   const student = { ...ready, name: 'PRIVATE_STUDENT_NAME', number: 'PRIVATE_STUDENT_NUMBER' };
-  const feedback = promptFor('feedback', student, '', units).prompt;
-  assert.ok(!feedback.includes(student.name));
-  assert.ok(!feedback.includes(student.number));
-  assert.ok(feedback.includes(JSON.stringify(student.englishLyrics)));
-  assert.ok(feedback.includes('정답 문장'));
-  assert.throws(() => promptFor('feedback', { ...student, englishLyrics: '' }, '', units));
+  for (const mode of ['coach', 'polish']) {
+    const prompt = promptFor(mode, student, '', units, { levels: { g1: 3 } }).prompt;
+    assert.ok(!prompt.includes(student.name));
+    assert.ok(!prompt.includes(student.number));
+  }
+  const coach = promptFor('coach', student, '', units, { levels: { g1: 3 } });
+  assert.ok(coach.prompt.includes(JSON.stringify(student.englishLyrics).slice(1, -1)));
+  assert.ok(coach.prompt.includes('"level":3') && coach.prompt.includes('level 4 예시 문장'));
+  assert.equal(coach.speed, 'think');
+  assert.throws(() => promptFor('coach', { ...student, englishLyrics: '' }, '', units));
+  assert.throws(() => promptFor('feedback', student, '', units));
 });
 
 test('Gemini key stays in the request header and upstream secrets are not relayed', async () => {
@@ -89,7 +94,7 @@ test('OpenAI and Claude adapters keep keys in headers and parse their response f
     const one = await generate({provider: 'openai', apiKey: 'sk-test_key_abcdefghijklmnopqrstuvwxyz', model: 'gpt-5.4-mini', prompt: 'hi'});
     assert.equal(one.text, 'OpenAI OK');
     assert.equal(seen[0].headers.Authorization, 'Bearer sk-test_key_abcdefghijklmnopqrstuvwxyz');
-    assert.equal(seen[0].body.reasoning_effort, 'low');
+    assert.equal(seen[0].body.reasoning_effort, 'none', 'fast chat skips reasoning on GPT-5.4 models');
     const two = await generate({provider: 'anthropic', apiKey: 'sk-ant-test_key_abcdefghijklmnopqrstuvwxyz', model: 'claude-haiku-5-5', prompt: 'hi', json: true});
     assert.equal(two.text, 'Claude OK');
     assert.equal(seen[1].headers['x-api-key'], 'sk-ant-test_key_abcdefghijklmnopqrstuvwxyz');
@@ -124,4 +129,39 @@ test('recommendations accept JSON wrapped in prose from providers without a JSON
   const units2 = [{id: 'a'}, {id: 'b'}, {id: 'c'}];
   const result = validateRecommendations('여기 있어요: {"recommendations":[{"id":"a","reason":"x"},{"id":"b","reason":"y"}]}', units2);
   assert.deepEqual(result.map(item => item.id), ['a', 'b']);
+});
+
+test('topic chat asks one step at a time and only summarises the theme from the third answer', () => {
+  const early = promptFor('chat', { ...ready, chat: [] }, '친구 이야기를 하고 싶어요', units, { themeAfter: 3 });
+  assert.equal(early.speed, 'fast'); assert.equal(early.json, true);
+  assert.ok(early.prompt.includes('1번째 말') && early.prompt.includes('빈 문자열로 둔다'));
+  const history = [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'c' }, { role: 'assistant', content: 'd' }];
+  const third = promptFor('chat', { ...ready, chat: history }, '고마운 마음이요', units, { themeAfter: 3 });
+  assert.ok(third.prompt.includes('3번째 말') && third.prompt.includes('누구에게 / 어떤 장면'));
+  const parsed = validateChat('```json\n{"reply":"좋아요 **정말**","options":["하나","둘","셋","넷"],"theme":"우정 노래"}\n```');
+  assert.deepEqual(parsed, { reply: '좋아요 정말', options: ['하나', '둘', '셋'], theme: '우정 노래' });
+  assert.throws(() => validateChat('{"reply":""}'), error => error.code === 'AI_FORMAT');
+});
+
+test('coach results always cover exactly the selected grammar and cap other errors', () => {
+  const text = JSON.stringify({ targets: [{ id: 'g1', used: true, correct: true, line: 'x', feedback: 'good' }, { id: 'zzz', used: true, correct: true }, { id: 'g2', used: false, correct: true }], others: Array.from({ length: 8 }, (_, i) => ({ line: `l${i}`, issue: 'tense' })), message: 'ok' });
+  const result = validateCoach(text, ['g1', 'g2', 'g3']);
+  assert.deepEqual(result.targets.map(t => [t.id, t.used, t.correct]), [['g1', true, true], ['g2', false, false], ['g3', false, false]]);
+  assert.equal(result.others.length, 5);
+});
+
+test('fast Gemini calls use minimal thinking and fall back once when a model rejects the level', async () => {
+  const originalFetch = globalThis.fetch;
+  const bodies = [];
+  globalThis.fetch = async (url, options) => {
+    const body = JSON.parse(options.body); bodies.push(body);
+    if (bodies.length === 1) return { ok: false, status: 400, json: async () => ({ error: { message: 'thinking level not supported' } }) };
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'OK' }] }, finishReason: 'STOP' }] }) };
+  };
+  try {
+    const result = await generate({ provider: 'gemini', apiKey: 'AIza_test_key_abcdefghijklmnop', model: 'gemini-3.5-flash-lite', prompt: 'hi', speed: 'fast' });
+    assert.equal(result.text, 'OK');
+    assert.equal(bodies[0].generationConfig.thinkingConfig.thinkingLevel, 'minimal');
+    assert.equal(bodies[1].generationConfig.thinkingConfig, undefined);
+  } finally { globalThis.fetch = originalFetch; }
 });

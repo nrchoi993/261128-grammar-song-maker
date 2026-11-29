@@ -8,13 +8,13 @@ function clearSession() {
   sessionGeneration++;cachedSession=null;sessionCheckedAt=0;
   if(typeof window!=='undefined') window.dispatchEvent(new Event('gsm-teacher-session-ended'));
 }
-export async function remoteApi(action,payload={}) {
+export async function remoteApi(action,payload={},{keepalive=false}={}) {
   const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),['ai','testApi'].includes(action)?57000:22000);
+  const timer=setTimeout(()=>controller.abort(),['ai','testApi'].includes(action)?58000:22000);
   try {
     const response=await fetch('/api',{
       method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',
-      body:JSON.stringify({...payload,action}),cache:'no-store',signal:controller.signal,
+      body:JSON.stringify({...payload,action}),cache:'no-store',signal:controller.signal,keepalive,
     });
     let body;
     try {body=await response.json();} catch {
@@ -26,7 +26,7 @@ export async function remoteApi(action,payload={}) {
     }
     return body;
   } catch(error) {
-    if(error.name==='AbortError') throw Object.assign(new Error('서버 응답 시간이 초과되었습니다. 입력한 글은 이 기기에 보관됩니다. 연결을 확인해 주세요.'),{code:'NETWORK_TIMEOUT'});
+    if(error.name==='AbortError') throw Object.assign(new Error('서버 응답 시간이 초과되었습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'),{code:'NETWORK_TIMEOUT'});
     if(error instanceof TypeError) throw Object.assign(new Error('사이트 서버에 연결할 수 없습니다. 인터넷 연결을 확인해 주세요.'),{code:'SITE_NETWORK'});
     throw error;
   } finally {clearTimeout(timer);}

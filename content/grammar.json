@@ -202,43 +202,56 @@
     "id": "l1-whether-q6"
    },
    {
-    "type": "short",
-    "prompt": "두 문장을 if로 연결해 빈칸을 채우세요.\nI wonder. + Do they allow dogs?\n→ I wonder if ______.",
-    "answers": [
+    "type": "choice",
+    "prompt": "두 문장을 if로 연결할 때 빈칸에 알맞은 것은?\nI wonder. + Do they allow dogs?\n→ I wonder if ______.",
+    "explanation": "간접의문문에서는 do를 빼고 주어+동사(they allow) 어순으로 써요.",
+    "id": "l1-whether-q7",
+    "options": [
+     "do they allow dogs",
+     "they allows dogs",
+     "allow they dogs",
      "they allow dogs"
     ],
-    "explanation": "간접의문문에서는 do를 빼고 주어+동사(they allow) 어순으로 써요.",
-    "placeholder": "주어 + 동사 …",
-    "id": "l1-whether-q7"
+    "answer": 3
    },
    {
-    "type": "short",
-    "prompt": "두 문장을 whether로 연결해 빈칸을 채우세요.\nDoes she know? + Can I speak Chinese?\n→ Does she know whether ______?",
-    "answers": [
-     "I can speak Chinese"
-    ],
+    "type": "choice",
+    "prompt": "두 문장을 whether로 연결할 때 빈칸에 알맞은 것은?\nDoes she know? + Can I speak Chinese?\n→ Does she know whether ______?",
     "explanation": "Can I가 I can 어순으로 바뀌어요.",
-    "placeholder": "주어 + 동사 …",
-    "id": "l1-whether-q8"
+    "id": "l1-whether-q8",
+    "options": [
+     "I can speak Chinese",
+     "can I speak Chinese",
+     "I speak can Chinese",
+     "I can speaking Chinese"
+    ],
+    "answer": 0
    },
    {
-    "type": "short",
-    "prompt": "빈칸에 알맞은 동사를 쓰세요.\nI wonder. + Did Sally join the school soccer club?\n→ I wonder if Sally ______ the school soccer club.",
-    "answers": [
-     "joined"
-    ],
+    "type": "choice",
+    "prompt": "빈칸에 알맞은 동사는?\nI wonder. + Did Sally join the school soccer club?\n→ I wonder if Sally ______ the school soccer club.",
     "explanation": "did가 사라지는 대신 동사 join을 과거형 joined로 써요.",
-    "id": "l1-whether-q9"
+    "id": "l1-whether-q9",
+    "options": [
+     "did she join",
+     "joined",
+     "join",
+     "joining"
+    ],
+    "answer": 1
    },
    {
-    "type": "short",
-    "prompt": "우리말에 맞게 단어를 배열해 문장 전체를 쓰세요.\n그는 내가 동물을 좋아하는지 알고 싶어 한다.\n(to, he, whether, like, animals, I, wants, know)",
-    "answers": [
-     "He wants to know whether I like animals."
-    ],
+    "type": "choice",
+    "prompt": "우리말에 맞게 단어를 바르게 배열한 문장은?\n그는 내가 동물을 좋아하는지 알고 싶어 한다.\n(to, he, whether, like, animals, I, wants, know)",
     "explanation": "wants to know 뒤에 whether + 주어(I) + 동사(like)를 이어요.",
-    "placeholder": "He wants …",
-    "id": "l1-whether-q10"
+    "id": "l1-whether-q10",
+    "options": [
+     "He wants to know whether do I like animals.",
+     "He wants to know whether I like animals.",
+     "He wants whether to know I like animals.",
+     "He wants to know I like whether animals."
+    ],
+    "answer": 1
    }
   ],
   "keywords": [
@@ -332,74 +345,100 @@
     "examples": []
    }
   ],
-  "sheet": {
-   "source": "3학년 1과 학습지 NO.7 · Grammar (1) 접속사 whether/if",
-   "sections": [
-    {
-     "title": "도입 · 표현 채우기",
-     "lines": [
-      {
-       "id": "l1-whether-s1-1",
-       "text": "나는 내가 스마트폰 중독인지 아닌지 궁금해. → {I wonder if;I wonder whether#I w____ if} / {I wonder whether;I wonder if#I w____ whether} I have smartphone addiction."
-      },
-      {
-       "id": "l1-whether-s1-2",
-       "text": "나는 내가 살이 찌든지 말든지 신경 안 써. → {I don’t care if;I don’t care whether#I d___ c___ if} / {I don’t care whether;I don’t care if#I d___ c___ whether} I gain weight."
-      },
-      {
-       "id": "l1-whether-s1-3",
-       "text": "나는 그녀가 날 좋아하는지 아닌지 잘 모르겠어. → {I’m not sure if;I’m not sure whether;I am not sure if;I am not sure whether#I’m n__ s___ if} / {I’m not sure whether;I’m not sure if;I am not sure whether;I am not sure if#I’m n__ s___ whether} she likes me."
-      }
-     ]
-    },
-    {
-     "title": "whether / if 개념 정리",
-     "lines": [
-      {
-       "id": "l1-whether-s2-1",
-       "text": "☞ 해석: ~{인지#ㅇㅈ} 아닌지"
-      },
-      {
-       "id": "l1-whether-s2-2",
-       "text": "☞ 품사: {접속사#ㅈㅅㅅ} — {절#ㅈ}과 {절#ㅈ}을 연결하는 역할"
-      },
-      {
-       "id": "l1-whether-s2-3",
-       "text": "☞ whether / if 뒤에는 {주어#ㅈㅇ} + {동사#ㄷㅅ}가 나온다."
-      },
-      {
-       "id": "l1-whether-s2-4",
-       "text": "☞ w{onder#_____}(궁금해), d{on’t;on't;o not#___} k{now#___}(잘 모르겠어), n{ot#__} s{ure#___}(잘 모르겠어), d{on’t;on't;o not#___} c{are#___}(신경 안 써) 뒤에 주로 사용된다."
-      }
-     ]
-    },
-    {
-     "title": "연습문제 · 두 문장 연결하기",
-     "lines": [
-      {
-       "id": "l1-whether-s3-1",
-       "text": "I don’t know. + Is that a good idea? → I don’t know {if;whether} {that is#주어 + 동사} a good idea."
-      },
-      {
-       "id": "l1-whether-s3-2",
-       "text": "I wonder. + Do they allow dogs? → I wonder {if;whether} {they allow#주어 + 동사} dogs."
-      },
-      {
-       "id": "l1-whether-s3-3",
-       "text": "I’m not sure. + Will he quit the job? → I’m not sure {if;whether} {he will quit#주어 + 동사} the job."
-      },
-      {
-       "id": "l1-whether-s3-4",
-       "text": "Do you know? + Did he go to the party? → Do you know {if;whether} {he went#주어 + 동사(과거)} to the party?"
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "I wonder if you still remember our song",
    "ko": "네가 아직 우리 노래를 기억하는지 궁금해"
-  }
+  },
+  "concept": {
+   "hook": "확실하지 않은 내용을 ‘~인지 아닌지’로 문장 속에 넣어요.",
+   "formula": [
+    [
+     "I wonder / I don’t know",
+     "base"
+    ],
+    [
+     "whether / if",
+     "key"
+    ],
+    [
+     "주어",
+     "subj"
+    ],
+    [
+     "동사",
+     "verb"
+    ]
+   ],
+   "uses": [
+    [
+     "🤔",
+     "궁금할 때",
+     "I wonder if ~ : ~인지 궁금해"
+    ],
+    [
+     "🤷",
+     "모를 때",
+     "I’m not sure if ~ / I don’t know whether ~"
+    ],
+    [
+     "🙅",
+     "상관없을 때",
+     "I don’t care whether ~ : ~든지 말든지"
+    ]
+   ],
+   "compare": {
+    "title": "if는 두 가지 얼굴",
+    "items": [
+     {
+      "label": "만약 ~라면 (조건)",
+      "text": "부사절 · 미래 일이어도 will을 쓰지 않아요.",
+      "ex": "If it rains, I will stay home."
+     },
+     {
+      "label": "~인지 아닌지 (명사절)",
+      "text": "동사의 목적어 · 미래 일이면 will을 써요.",
+      "ex": "I’m not sure if he will come."
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "I wonder if you remember me.",
+     "ko": "네가 나를 기억하는지 궁금해.",
+     "hl": [
+      "if"
+     ]
+    },
+    {
+     "en": "I don’t know whether she likes my song.",
+     "ko": "그녀가 내 노래를 좋아하는지 모르겠어.",
+     "hl": [
+      "whether"
+     ]
+    },
+    {
+     "en": "I’m not sure if I can do it.",
+     "ko": "내가 해낼 수 있을지 잘 모르겠어.",
+     "hl": [
+      "if"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "I wonder if does she like me.",
+     "right": "I wonder if she likes me.",
+     "why": "if 뒤에는 의문문 어순이 아니라 주어 + 동사"
+    },
+    {
+     "wrong": "I don’t know if or not he comes.",
+     "right": "I don’t know whether or not he comes.",
+     "why": "바로 뒤에 or not을 붙일 수 있는 건 whether"
+    }
+   ],
+   "song": "‘~인지 모르겠어, ~인지 궁금해’ 같은 마음이 담긴 줄에 써 보세요."
+  },
+  "sheetSource": "3학년 1과 학습지 NO.7 · Grammar (1) 접속사 whether/if"
  },
  {
   "id": "l1-adjective-to",
@@ -634,40 +673,56 @@
     "id": "l1-adjective-to-q6"
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 말을 알맞게 바꿔 빈칸을 채우세요.\nI have no time ______. (waste)\n(나는 낭비할 시간이 없다.)",
-    "answers": [
-     "to waste"
-    ],
+    "type": "choice",
+    "prompt": "괄호 안의 말을 알맞게 바꿔 빈칸에 넣은 것은?\nI have no time ______. (waste)\n(나는 낭비할 시간이 없다.)",
     "explanation": "명사 time을 꾸미는 to waste를 써요.",
-    "id": "l1-adjective-to-q7"
+    "id": "l1-adjective-to-q7",
+    "options": [
+     "to waste",
+     "wasting",
+     "to wasting",
+     "waste"
+    ],
+    "answer": 0
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 말을 알맞게 바꿔 빈칸을 채우세요.\nThere are many places ______ in Korea. (visit)",
-    "answers": [
-     "to visit"
-    ],
+    "type": "choice",
+    "prompt": "괄호 안의 말을 알맞게 바꿔 빈칸에 넣은 것은?\nThere are many places ______ in Korea. (visit)",
     "explanation": "places를 꾸미는 to visit(방문할)를 써요.",
-    "id": "l1-adjective-to-q8"
-   },
-   {
-    "type": "short",
-    "prompt": "괄호 안의 말을 배열해 빈칸을 채우세요.\nWe have ______. (eat / nothing / to)",
-    "answers": [
-     "nothing to eat"
+    "id": "l1-adjective-to-q8",
+    "options": [
+     "visit",
+     "to visiting",
+     "to visit",
+     "visited to"
     ],
-    "explanation": "명사 nothing 뒤에 to eat이 와요. (먹을 것이 없다)",
-    "id": "l1-adjective-to-q9"
+    "answer": 2
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 말을 배열해 빈칸을 채우세요.\nThe man needs ______. (drink / water / to / some)",
-    "answers": [
+    "type": "choice",
+    "prompt": "괄호 안의 말을 바르게 배열한 것은?\nWe have ______. (eat / nothing / to)",
+    "explanation": "명사 nothing 뒤에 to eat이 와요. (먹을 것이 없다)",
+    "id": "l1-adjective-to-q9",
+    "options": [
+     "to eat nothing",
+     "nothing eat to",
+     "nothing to eat",
+     "eat to nothing"
+    ],
+    "answer": 2
+   },
+   {
+    "type": "choice",
+    "prompt": "괄호 안의 말을 바르게 배열한 것은?\nThe man needs ______. (drink / water / to / some)",
+    "explanation": "some water(명사구) 뒤에 to drink가 와서 ‘마실 물’이 돼요.",
+    "id": "l1-adjective-to-q10",
+    "options": [
+     "some water drink to",
+     "some to water drink",
+     "drink some water to",
      "some water to drink"
     ],
-    "explanation": "some water(명사구) 뒤에 to drink가 와서 ‘마실 물’이 돼요.",
-    "id": "l1-adjective-to-q10"
+    "answer": 3
    }
   ],
   "keywords": [
@@ -762,95 +817,100 @@
     "examples": []
    }
   ],
-  "sheet": {
-   "source": "3학년 1과 학습지 NO.9~10 · Grammar (2) to부정사의 형용사적 용법",
-   "sections": [
-    {
-     "title": "to부정사의 형태와 품사",
-     "lines": [
-      {
-       "id": "l1-adjective-to-s1-1",
-       "text": "1. to부정사의 형태: {to} + {동사원형#ㄷㅅㅇㅎ}"
-      },
-      {
-       "id": "l1-adjective-to-s1-2",
-       "text": "☞ ‘to+동사원형’은 더 이상 {동사#ㄷㅅ}가 아니다. 동사가 to를 만나 명사/형용사/부사로 변신!"
-      },
-      {
-       "id": "l1-adjective-to-s1-3",
-       "text": "☞ 즉, ‘to부정사’란 {품사#ㅍㅅ}가 하나로 정해져 있지 않다는 뜻이다."
-      }
-     ]
-    },
-    {
-     "title": "to부정사의 해석",
-     "lines": [
-      {
-       "id": "l1-adjective-to-s2-1",
-       "text": "{명#_}사 — To travel is exciting. → ({여행하는 것은;여행하는 것이}) 신난다."
-      },
-      {
-       "id": "l1-adjective-to-s2-2",
-       "text": "I want to travel. → 나는 ({여행하는 것을;여행하기를}) 원한다."
-      },
-      {
-       "id": "l1-adjective-to-s2-3",
-       "text": "My dream is to travel. → 내 꿈은 ({여행하는 것이다;여행하는 것})."
-      },
-      {
-       "id": "l1-adjective-to-s2-4",
-       "text": "{형용#__}사 — This is the best time to travel. → 지금이 ({여행할;여행하기에;여행하기 좋은}) 최고의 시기다."
-      },
-      {
-       "id": "l1-adjective-to-s2-5",
-       "text": "{부#_}사 — I went to the airport to travel. → 나는 ({여행하기 위해;여행하기 위해서;여행하려고}) 공항에 갔다."
-      }
-     ]
-    },
-    {
-     "title": "형용사 역할을 하는 to부정사",
-     "lines": [
-      {
-       "id": "l1-adjective-to-s3-1",
-       "text": "① I have lots of homework to do. ② I have some cookies to eat. → to부정사 바로 앞 단어는 둘 다 {명사#ㅁㅅ}이다."
-      },
-      {
-       "id": "l1-adjective-to-s3-2",
-       "text": "☞ 명사 뒤에 오는 to부정사는 {형용사#ㅎㅇㅅ} 역할을 한다. 즉, 명사의 특징을 {꾸며주는;꾸며 주는;수식하는#ㄲㅁㅈㄴ} 역할을 한다."
-      },
-      {
-       "id": "l1-adjective-to-s3-3",
-       "text": "☞ 해석 방법: 동사의 받침에 ㄴ이나 ㄹ을 붙여 “~{하는#ㅎㄴ}” 또는 “~{할#ㅎ}”이라고 해석한다."
-      }
-     ]
-    },
-    {
-     "title": "to부정사 + 전치사 (NO.10)",
-     "lines": [
-      {
-       "id": "l1-adjective-to-s4-1",
-       "text": "의자를 앉다? sit a chair (X) → 의자(위)에 앉다! sit {on} a chair (O) → I want a chair {to sit on}!"
-      },
-      {
-       "id": "l1-adjective-to-s4-2",
-       "text": "우리는 살(live) 집이 필요해. → We need a house {to live in}."
-      },
-      {
-       "id": "l1-adjective-to-s4-3",
-       "text": "나는 쓸(write) 연필을 원해. → I want a pencil {to write with}."
-      },
-      {
-       "id": "l1-adjective-to-s4-4",
-       "text": "나는 이야기(talk)할 것들이 많다. → I have many things {to talk about}."
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "I have a dream to share with you",
    "ko": "너와 나누고 싶은 꿈이 하나 있어"
-  }
+  },
+  "concept": {
+   "hook": "명사 뒤에 붙어 ‘~할 / ~하는’으로 명사를 꾸며요.",
+   "formula": [
+    [
+     "명사",
+     "obj"
+    ],
+    [
+     "to",
+     "key"
+    ],
+    [
+     "동사원형",
+     "verb"
+    ],
+    [
+     "(+ 전치사)",
+     "rest"
+    ]
+   ],
+   "uses": [
+    [
+     "🧩",
+     "형용사처럼",
+     "to부정사가 바로 앞의 명사를 꾸며 줘요."
+    ],
+    [
+     "🗣️",
+     "해석",
+     "동사에 ㄴ·ㄹ 받침 → ~할, ~하는"
+    ],
+    [
+     "📌",
+     "전치사 남기기",
+     "live in a house → a house to live in"
+    ]
+   ],
+   "compare": {
+    "title": "전치사가 필요할까?",
+    "items": [
+     {
+      "label": "필요 없음",
+      "text": "명사가 ‘~을/를’의 대상일 때",
+      "ex": "a letter to write · juice to drink"
+     },
+     {
+      "label": "필요함",
+      "text": "도구·장소·함께하는 사람일 때",
+      "ex": "a pen to write with · a chair to sit on"
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "I have a dream to share with you.",
+     "ko": "너와 나누고 싶은 꿈이 있어.",
+     "hl": [
+      "to share"
+     ]
+    },
+    {
+     "en": "I need some water to drink.",
+     "ko": "마실 물이 좀 필요해.",
+     "hl": [
+      "to drink"
+     ]
+    },
+    {
+     "en": "We need a friend to talk to.",
+     "ko": "우리에겐 이야기할 친구가 필요해.",
+     "hl": [
+      "to talk to"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "I have homework to doing.",
+     "right": "I have homework to do.",
+     "why": "to 뒤에는 동사원형"
+    },
+    {
+     "wrong": "We need a house to live.",
+     "right": "We need a house to live in.",
+     "why": "live in a house이므로 in을 남겨요"
+    }
+   ],
+   "song": "‘~할 이유, ~할 시간, 하고 싶은 말’처럼 무언가를 꾸미고 싶은 줄에 써요."
+  },
+  "sheetSource": "3학년 1과 학습지 NO.9~10 · Grammar (2) to부정사의 형용사적 용법"
  },
  {
   "id": "l2-causative",
@@ -1135,40 +1195,56 @@
     "id": "l2-causative-q6"
    },
    {
-    "type": "short",
-    "prompt": "어법상 틀린 부분을 고쳐 쓰세요.\nMy father had me fixed the bike.\n→ fixed를 무엇으로 고쳐야 할까요?",
-    "answers": [
-     "fix"
-    ],
+    "type": "choice",
+    "prompt": "어법상 틀린 부분을 바르게 고친 것은?\nMy father had me fixed the bike.\n→ fixed를 무엇으로 고칠까요?",
     "explanation": "have + 목적어 + 동사원형이므로 fix가 맞아요.",
-    "id": "l2-causative-q7"
+    "id": "l2-causative-q7",
+    "options": [
+     "fix",
+     "to fix",
+     "fixes",
+     "was fixed"
+    ],
+    "answer": 0
    },
    {
-    "type": "short",
-    "prompt": "어법상 틀린 부분을 고쳐 쓰세요.\nJason let me to use his tablet PC.\n→ to use를 무엇으로?",
-    "answers": [
+    "type": "choice",
+    "prompt": "어법상 틀린 부분을 바르게 고친 것은?\nJason let me to use his tablet PC.\n→ to use를 무엇으로?",
+    "explanation": "let + 목적어 + 동사원형 use",
+    "id": "l2-causative-q8",
+    "options": [
+     "using",
+     "used",
+     "to using",
      "use"
     ],
-    "explanation": "let + 목적어 + 동사원형 use",
-    "id": "l2-causative-q8"
+    "answer": 3
    },
    {
-    "type": "short",
-    "prompt": "어법상 틀린 부분을 고쳐 쓰세요.\nThe teacher made their write the report.\n→ their를 무엇으로?",
-    "answers": [
-     "them"
-    ],
+    "type": "choice",
+    "prompt": "어법상 틀린 부분을 바르게 고친 것은?\nThe teacher made their write the report.\n→ their를 무엇으로?",
     "explanation": "목적어 자리이므로 목적격 them",
-    "id": "l2-causative-q9"
+    "id": "l2-causative-q9",
+    "options": [
+     "they",
+     "theirs",
+     "them",
+     "there"
+    ],
+    "answer": 2
    },
    {
-    "type": "short",
-    "prompt": "어법상 틀린 부분을 고쳐 쓰세요.\nHe got me take pictures.\n→ take를 무엇으로?",
-    "answers": [
+    "type": "choice",
+    "prompt": "어법상 틀린 부분을 바르게 고친 것은?\nHe got me take pictures.\n→ take를 무엇으로?",
+    "explanation": "get은 준사역동사로 get + 목적어 + to 동사원형이에요.",
+    "id": "l2-causative-q10",
+    "options": [
+     "take",
+     "taken",
+     "takes",
      "to take"
     ],
-    "explanation": "get은 준사역동사로 get + 목적어 + to 동사원형이에요.",
-    "id": "l2-causative-q10"
+    "answer": 3
    }
   ],
   "keywords": [
@@ -1262,82 +1338,103 @@
     "examples": []
    }
   ],
-  "sheet": {
-   "source": "3학년 2과 Grammar1 학습지 NO.5 · 사역동사",
-   "sections": [
-    {
-     "title": "사역동사란?",
-     "lines": [
-      {
-       "id": "l2-causative-s1-1",
-       "text": "☞ 사역동사는 {5#_}형식 문장({주어#ㅈㅇ} + {동사#ㄷㅅ} + {목적어#ㅁㅈㅇ} + {목적격 보어;목적격보어;목적보어#ㅁㅈㄱ ㅂㅇ})에서 사용된다."
-      },
-      {
-       "id": "l2-causative-s1-2",
-       "text": "☞ 의미: {목적어#ㅁㅈㅇ}가 ~하게 하다"
-      },
-      {
-       "id": "l2-causative-s1-3",
-       "text": "1) m{ake#___}: 가장 강한 어감, {!강요*|허락|요청}"
-      },
-      {
-       "id": "l2-causative-s1-4",
-       "text": "2) h{ave#___}: 가벼운 {!지시·요구·요청*|강요|허락}"
-      },
-      {
-       "id": "l2-causative-s1-5",
-       "text": "3) l{et#__}: {!허락·허가*|강요|요청}"
-      }
-     ]
-    },
-    {
-     "title": "준사역동사",
-     "lines": [
-      {
-       "id": "l2-causative-s2-1",
-       "text": "☞ {get#g__}, {help#h___}를 준사역동사라고 하며, ‘거의 사역동사’라는 뜻이다."
-      },
-      {
-       "id": "l2-causative-s2-2",
-       "text": "1) get + 목적어 + {to 동사원형;to부정사#to ____}: ‘~가 ~하게 하다’"
-      },
-      {
-       "id": "l2-causative-s2-3",
-       "text": "2) help + 목적어 + {(to) 동사원형;동사원형;to 동사원형;to부정사#(to) ____}: ‘~가 ~하도록 돕다’"
-      },
-      {
-       "id": "l2-causative-s2-4",
-       "text": "I’ll get {Andrew to call#목적어 + to 동사원형} you. (Andrew가 너에게 전화하도록 할게.)"
-      },
-      {
-       "id": "l2-causative-s2-5",
-       "text": "Can you help {me find;me to find;me (to) find#목적어 + (to) 동사원형} my glasses? (내가 안경 찾는 것 좀 도와줄래요?)"
-      }
-     ]
-    },
-    {
-     "title": "연습문제 1 · 배열하기",
-     "lines": [
-      {
-       "id": "l2-causative-s3-1",
-       "text": "Peter {had us carry#(us, carry, had)} the books. → Peter는 우리가 책들을 옮기도록 시켰다."
-      },
-      {
-       "id": "l2-causative-s3-2",
-       "text": "Please {let me enter#(enter, let, me)} the museum. → 제가 박물관에 들어가도록 허락해 주세요."
-      },
-      {
-       "id": "l2-causative-s3-3",
-       "text": "The coat {makes you look#(make, look, you)} much younger. → 그 코트는 너를 훨씬 어려 보이게 해."
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "Your smile makes me forget my worries",
    "ko": "너의 미소는 내가 걱정을 잊게 해"
-  }
+  },
+  "concept": {
+   "hook": "누군가에게 어떤 행동을 ‘하게 하다 / 시키다 / 허락하다’를 말해요.",
+   "formula": [
+    [
+     "주어",
+     "subj"
+    ],
+    [
+     "make / have / let",
+     "key"
+    ],
+    [
+     "목적어",
+     "obj"
+    ],
+    [
+     "동사원형",
+     "verb"
+    ]
+   ],
+   "uses": [
+    [
+     "💪",
+     "make",
+     "강하게 시키기 (하기 싫어도)"
+    ],
+    [
+     "🙋",
+     "have",
+     "가볍게 부탁·지시하기"
+    ],
+    [
+     "🟢",
+     "let",
+     "원하는 대로 하게 허락하기"
+    ]
+   ],
+   "compare": {
+    "title": "사역동사 vs 준사역동사",
+    "items": [
+     {
+      "label": "make · have · let",
+      "text": "목적어 + 동사원형",
+      "ex": "My mom made me clean my room."
+     },
+     {
+      "label": "get · help",
+      "text": "get + 목적어 + to V / help + 목적어 + (to) V",
+      "ex": "I got him to call me."
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "Your smile makes me forget my worries.",
+     "ko": "너의 미소는 내 걱정을 잊게 해.",
+     "hl": [
+      "makes",
+      "forget"
+     ]
+    },
+    {
+     "en": "Let me sing for you.",
+     "ko": "너를 위해 노래하게 해 줘.",
+     "hl": [
+      "Let",
+      "sing"
+     ]
+    },
+    {
+     "en": "I had my brother fix the bike.",
+     "ko": "나는 동생에게 자전거를 고치게 했다.",
+     "hl": [
+      "had",
+      "fix"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "He let me to go home.",
+     "right": "He let me go home.",
+     "why": "사역동사 뒤 목적격 보어는 동사원형"
+    },
+    {
+     "wrong": "She made their cry.",
+     "right": "She made them cry.",
+     "why": "목적어 자리에는 목적격 them"
+    }
+   ],
+   "song": "‘너는 나를 ~하게 해’ — 누군가가 나에게 주는 힘을 표현할 때 좋아요."
+  },
+  "sheetSource": "3학년 2과 Grammar1 학습지 NO.5 · 사역동사"
  },
  {
   "id": "l2-so-that",
@@ -1597,44 +1694,56 @@
     "id": "l2-so-that-q6"
    },
    {
-    "type": "short",
-    "prompt": "우리말에 맞게 배열해 문장 전체를 쓰세요.\nKate가 공을 칠 수 있도록 천천히 던져라.\n(can, throw, slowly, so that, it, the ball, Kate, hit)",
-    "answers": [
-     "Throw the ball slowly so that Kate can hit it.",
-     "Throw the ball slowly so that Kate can hit the ball."
-    ],
+    "type": "choice",
+    "prompt": "우리말에 맞게 바르게 배열한 문장은?\nKate가 공을 칠 수 있도록 천천히 던져라.\n(can, throw, slowly, so that, it, the ball, Kate, hit)",
     "explanation": "명령문 Throw the ball slowly 뒤에 so that + 주어 + can + 동사원형을 써요.",
-    "placeholder": "Throw …",
-    "id": "l2-so-that-q7"
+    "id": "l2-so-that-q7",
+    "options": [
+     "Throw the ball so that slowly Kate can hit it.",
+     "Throw the ball slowly so that can Kate hit it.",
+     "Throw the ball slowly so that Kate can hit it.",
+     "Throw slowly the ball so Kate that can hit it."
+    ],
+    "answer": 2
    },
    {
-    "type": "short",
-    "prompt": "우리말에 맞게 배열해 문장 전체를 쓰세요.\n우리는 축구 경기를 보기 위해 경기장에 갔다.\n(the stadium, so that, could, a soccer game, we, went, to, we, see)",
-    "answers": [
-     "We went to the stadium so that we could see a soccer game."
-    ],
+    "type": "choice",
+    "prompt": "우리말에 맞게 바르게 배열한 문장은?\n우리는 축구 경기를 보기 위해 경기장에 갔다.\n(the stadium, so that, could, a soccer game, we, went, to, we, see)",
     "explanation": "과거 went에 맞춰 could를 써요.",
-    "placeholder": "We went …",
-    "id": "l2-so-that-q8"
+    "id": "l2-so-that-q8",
+    "options": [
+     "We went to the stadium so that we see could a soccer game.",
+     "We went to the stadium so that we could see a soccer game.",
+     "We went so that to the stadium we could see a soccer game.",
+     "We went to the stadium so we could that see a soccer game."
+    ],
+    "answer": 1
    },
    {
-    "type": "short",
-    "prompt": "우리말에 맞게 배열해 문장 전체를 쓰세요.\n나는 충분한 잠을 자기 위해 일찍 잠자리에 들었다.\n(enough, I, to, bed, went, early, to, get, sleep)",
-    "answers": [
-     "I went to bed early to get enough sleep."
-    ],
+    "type": "choice",
+    "prompt": "우리말에 맞게 바르게 배열한 문장은?\n나는 충분한 잠을 자기 위해 일찍 잠자리에 들었다.\n(enough, I, to, bed, went, early, to, get, sleep)",
     "explanation": "목적의 to부정사 to get을 써요.",
-    "placeholder": "I went …",
-    "id": "l2-so-that-q9"
+    "id": "l2-so-that-q9",
+    "options": [
+     "I went to bed to early get enough sleep.",
+     "I went to bed early to get enough sleep.",
+     "I went early to bed get to enough sleep.",
+     "To bed I went early get enough sleep."
+    ],
+    "answer": 1
    },
    {
-    "type": "short",
-    "prompt": "빈칸에 알맞은 말을 쓰세요.\nShe swims every day so that she can stay healthy.\n= She swims every day ______.",
-    "answers": [
-     "to stay healthy"
-    ],
+    "type": "choice",
+    "prompt": "빈칸에 알맞은 말은?\nShe swims every day so that she can stay healthy.\n= She swims every day ______.",
     "explanation": "주어가 같으므로 to부정사로 바꿔 쓸 수 있어요.",
-    "id": "l2-so-that-q10"
+    "id": "l2-so-that-q10",
+    "options": [
+     "to stay healthy",
+     "stay healthy",
+     "so that stay healthy",
+     "to staying healthy"
+    ],
+    "answer": 0
    }
   ],
   "keywords": [
@@ -1730,86 +1839,107 @@
     ]
    }
   ],
-  "sheet": {
-   "source": "3학년 2과 Grammar2 학습지 NO.7 · so that",
-   "sections": [
-    {
-     "title": "so that의 의미와 품사",
-     "lines": [
-      {
-       "id": "l2-so-that-s1-1",
-       "text": "☞ 뜻: ‘~{하도록#ㅎㄷㄹ}, ~{하기 위해;하기 위해서#ㅎㄱ ㅇㅎ}’ ({목적#ㅁㅈ}을 나타냄)"
-      },
-      {
-       "id": "l2-so-that-s1-2",
-       "text": "☞ 품사는 ({접속사#ㅈㅅㅅ})로, 뒤에 ({주어#ㅈㅇ})와 ({동사#ㄷㅅ})를 갖춘 ({절#ㅈ})이 이어진다."
-      },
-      {
-       "id": "l2-so-that-s1-3",
-       "text": "★ 가능성과 의도를 나타내기 위해 주로 ({조동사#ㅈㄷㅅ})를 사용하며, 시제는 앞 주절의 ({동사#ㄷㅅ})에 일치시킨다!"
-      },
-      {
-       "id": "l2-so-that-s1-4",
-       "text": "She makes a checklist {so that she can spend;to spend#so that …} time well. (시간을 알차게 보내기 위해)"
-      },
-      {
-       "id": "l2-so-that-s1-5",
-       "text": "She memorizes words {so that she can improve;to improve#so that …} her English. (영어 실력을 향상시키기 위해)"
-      },
-      {
-       "id": "l2-so-that-s1-6",
-       "text": "She eats regularly so that she {!can*|could} stay healthy."
-      }
-     ]
-    },
-    {
-     "title": "목적을 나타내는 to부정사구",
-     "lines": [
-      {
-       "id": "l2-so-that-s2-1",
-       "text": "☞ 문장 전체의 주어와 so that절의 주어가 {!같을*|다를} 경우, so that절을 목적을 나타내는 {to부정사#to____}로 바꿔 쓸 수 있다."
-      },
-      {
-       "id": "l2-so-that-s2-2",
-       "text": "She swims every day so that she can stay healthy. = She swims every day {to stay healthy}."
-      },
-      {
-       "id": "l2-so-that-s2-3",
-       "text": "Hans is walking fast so that he won’t be late for school. = Hans is walking fast {not to be late for school}."
-      },
-      {
-       "id": "l2-so-that-s2-4",
-       "text": "※ not, never 등의 부정어구는 to부정사 {!앞*|뒤}에 온다."
-      }
-     ]
-    },
-    {
-     "title": "so + 형용사/부사 + that",
-     "lines": [
-      {
-       "id": "l2-so-that-s3-1",
-       "text": "☞ 뜻: ‘{너무;매우#ㄴㅁ / ㅁㅇ} ~해서 …하다’ ({원인#ㅇㅇ}과 {결과#ㄱㄱ}를 나타냄)"
-      },
-      {
-       "id": "l2-so-that-s3-2",
-       "text": "★ 앞의 동사가 be동사이거나 감각동사이면 ({형용사#ㅎㅇㅅ}), 일반동사면 ({부사#ㅂㅅ})를 쓴다."
-      },
-      {
-       "id": "l2-so-that-s3-3",
-       "text": "The box is so {!heavy*|heavily} that I can’t carry it. → 그 상자가 {너무 무거워서#너무 ~해서} 나는 그것을 옮길 수 없다."
-      },
-      {
-       "id": "l2-so-that-s3-4",
-       "text": "He walked so {!quick|quickly*} that I couldn’t follow him. → 그는 {너무 빨리 걸어서#너무 ~해서} 나는 그를 따라갈 수 없었다."
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "I sing out loud so that you can hear me",
    "ko": "네가 들을 수 있도록 나는 크게 노래해"
-  }
+  },
+  "concept": {
+   "hook": "‘~할 수 있도록, ~하기 위해’ 행동의 목적을 말해요.",
+   "formula": [
+    [
+     "주어 + 동사",
+     "base"
+    ],
+    [
+     "so that",
+     "key"
+    ],
+    [
+     "주어",
+     "subj"
+    ],
+    [
+     "can / will",
+     "verb"
+    ],
+    [
+     "동사원형",
+     "verb"
+    ]
+   ],
+   "uses": [
+    [
+     "🎯",
+     "목적",
+     "so that 뒤에는 이루고 싶은 일"
+    ],
+    [
+     "⏱️",
+     "시제 맞추기",
+     "지금 → can / will, 과거 → could / would"
+    ],
+    [
+     "🔁",
+     "바꿔 쓰기",
+     "주어가 같으면 to부정사로: so that she can stay healthy = to stay healthy"
+    ]
+   ],
+   "compare": {
+    "title": "so that vs so ~ that",
+    "items": [
+     {
+      "label": "so that (목적)",
+      "text": "~하도록, ~하기 위해",
+      "ex": "I study hard so that I can pass."
+     },
+     {
+      "label": "so + 형용사/부사 + that (결과)",
+      "text": "너무 ~해서 …하다",
+      "ex": "I was so tired that I fell asleep."
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "I sing out loud so that you can hear me.",
+     "ko": "네가 들을 수 있도록 크게 노래해.",
+     "hl": [
+      "so that",
+      "can"
+     ]
+    },
+    {
+     "en": "She makes a checklist so that she can spend time well.",
+     "ko": "시간을 잘 쓰려고 그녀는 체크리스트를 만들어.",
+     "hl": [
+      "so that",
+      "can"
+     ]
+    },
+    {
+     "en": "We left early so that we could catch the bus.",
+     "ko": "버스를 타려고 우리는 일찍 나섰다.",
+     "hl": [
+      "so that",
+      "could"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "I run so that I can to win.",
+     "right": "I run so that I can win.",
+     "why": "조동사 뒤에는 동사원형"
+    },
+    {
+     "wrong": "I saved money so that I can buy it.",
+     "right": "I saved money so that I could buy it.",
+     "why": "앞 동사가 과거면 could로 맞춰요 (수업 기본형)"
+    }
+   ],
+   "song": "‘네가 ~할 수 있도록 내가 ~할게’처럼 이유와 바람이 있는 줄에 딱 맞아요."
+  },
+  "sheetSource": "3학년 2과 Grammar2 학습지 NO.7 · so that"
  },
  {
   "id": "l3-dummy-it",
@@ -2024,45 +2154,56 @@
     "id": "l3-dummy-it-q6"
    },
    {
-    "type": "short",
-    "prompt": "우리말에 맞게 배열해 문장 전체를 쓰세요.\nMary가 이 모든 음식을 요리했다는 것은 사실이다.\n(that, Mary, is, cooked, it, all this food, true)",
-    "answers": [
+    "type": "choice",
+    "prompt": "우리말에 맞게 바르게 배열한 문장은?\nMary가 이 모든 음식을 요리했다는 것은 사실이다.\n(that, Mary, is, cooked, it, all this food, true)",
+    "explanation": "It is true 뒤에 진주어 that절을 써요.",
+    "id": "l3-dummy-it-q7",
+    "options": [
+     "It is true Mary that cooked all this food.",
+     "That is true it Mary cooked all this food.",
+     "It is that true Mary cooked all this food.",
      "It is true that Mary cooked all this food."
     ],
-    "explanation": "It is true 뒤에 진주어 that절을 써요.",
-    "placeholder": "It is …",
-    "id": "l3-dummy-it-q7"
+    "answer": 3
    },
    {
-    "type": "short",
-    "prompt": "우리말에 맞게 배열해 문장 전체를 쓰세요.\nEric이 아직 이곳에 도착하지 않은 것은 이상하다.\n(here, arrived, strange, Eric, is, yet, that, hasn’t, it)",
-    "answers": [
-     "It is strange that Eric hasn’t arrived here yet.",
-     "It is strange that Eric has not arrived here yet."
-    ],
+    "type": "choice",
+    "prompt": "우리말에 맞게 바르게 배열한 문장은?\nEric이 아직 이곳에 도착하지 않은 것은 이상하다.\n(here, arrived, strange, Eric, is, yet, that, hasn’t, it)",
     "explanation": "It is strange + that + 주어 + hasn’t arrived …",
-    "placeholder": "It is …",
-    "id": "l3-dummy-it-q8"
+    "id": "l3-dummy-it-q8",
+    "options": [
+     "It is strange that hasn’t Eric arrived here yet.",
+     "It is strange that Eric hasn’t arrived here yet.",
+     "That is strange it Eric hasn’t arrived here yet.",
+     "It strange is that Eric hasn’t arrived here yet."
+    ],
+    "answer": 1
    },
    {
-    "type": "short",
-    "prompt": "우리말에 맞게 배열해 문장 전체를 쓰세요.\n네가 그 배우를 아직도 좋아한다니 놀랍다.\n(surprising, is, you, still, that, like, it, the actor)",
-    "answers": [
+    "type": "choice",
+    "prompt": "우리말에 맞게 바르게 배열한 문장은?\n네가 그 배우를 아직도 좋아한다니 놀랍다.\n(surprising, is, you, still, that, like, it, the actor)",
+    "explanation": "빈도·정도 부사 still은 일반동사 like 앞에 와요.",
+    "id": "l3-dummy-it-q9",
+    "options": [
+     "It is surprising you that still like the actor.",
+     "That is surprising it you still like the actor.",
+     "It surprising is that you still like the actor.",
      "It is surprising that you still like the actor."
     ],
-    "explanation": "빈도·정도 부사 still은 일반동사 like 앞에 와요.",
-    "placeholder": "It is …",
-    "id": "l3-dummy-it-q9"
+    "answer": 3
    },
    {
-    "type": "short",
-    "prompt": "우리말에 맞게 배열해 문장 전체를 쓰세요.\n시간 맞춰 회의에 참여하는 것은 불가능했다.\n(the meeting, impossible, it, attend, in time, to, was)",
-    "answers": [
-     "It was impossible to attend the meeting in time."
-    ],
+    "type": "choice",
+    "prompt": "우리말에 맞게 바르게 배열한 문장은?\n시간 맞춰 회의에 참여하는 것은 불가능했다.\n(the meeting, impossible, it, attend, in time, to, was)",
     "explanation": "진주어가 to부정사구인 경우예요.",
-    "placeholder": "It was …",
-    "id": "l3-dummy-it-q10"
+    "id": "l3-dummy-it-q10",
+    "options": [
+     "It was impossible attend to the meeting in time.",
+     "It was to attend impossible the meeting in time.",
+     "It was impossible to attend the meeting in time.",
+     "To impossible it was attend the meeting in time."
+    ],
+    "answer": 2
    }
   ],
   "keywords": [
@@ -2149,74 +2290,107 @@
     "examples": []
    }
   ],
-  "sheet": {
-   "source": "3학년 3과 학습지 NO.5 · Grammar (1) 가주어 it 진주어 that",
-   "sections": [
-    {
-     "title": "가주어, 진주어",
-     "lines": [
-      {
-       "id": "l3-dummy-it-s1-1",
-       "text": "- 형태: It ~ ({to부정사#to____}) 또는 It ~ ({that절#that_})"
-      },
-      {
-       "id": "l3-dummy-it-s1-2",
-       "text": "- 목적: to부정사나 that절로 이루어진 진주어를 문장 ({뒤#ㄷ})로 보내고, 빈 자리에 가주어 ({it;It})을 쓴다."
-      },
-      {
-       "id": "l3-dummy-it-s1-3",
-       "text": "- 해석: “~하는 ({것#ㄱ})은 ~다.” / 가주어 it은 ‘그것’이라고 {!해석한다|해석하지 않는다*}."
-      }
-     ]
-    },
-    {
-     "title": "LET’S PRACTICE · 진주어 해석하기",
-     "lines": [
-      {
-       "id": "l3-dummy-it-s2-1",
-       "text": "It is easy to answer the question. → 그 질문에 답하는 ({것})은 ({쉽다})."
-      },
-      {
-       "id": "l3-dummy-it-s2-2",
-       "text": "It is dangerous to ride a bike without a helmet. → 헬멧 없이 ({자전거를 타는 것;자전거 타는 것})은 ({위험하다})."
-      },
-      {
-       "id": "l3-dummy-it-s2-3",
-       "text": "It is surprising that he said yes. → 그가 동의했다는 ({것은;것이}) ({놀랍다})."
-      },
-      {
-       "id": "l3-dummy-it-s2-4",
-       "text": "It is a fact that she broke the window. → {그녀가 창문을 깼다는 것은 사실이다;그녀가 창문을 깨뜨렸다는 것은 사실이다;그녀가 창문을 깬 것은 사실이다#해석을 써 보세요}"
-      }
-     ]
-    },
-    {
-     "title": "it의 다양한 쓰임 총정리",
-     "lines": [
-      {
-       "id": "l3-dummy-it-s3-1",
-       "text": "1 대명사 it ({그것#ㄱㄱ}) — It is under the table."
-      },
-      {
-       "id": "l3-dummy-it-s3-2",
-       "text": "2 비인칭주어 it ({날씨#ㄴㅆ}, 날짜, 요일, 시간, 거리) — It is raining outside."
-      },
-      {
-       "id": "l3-dummy-it-s3-3",
-       "text": "3 가주어 it (뒤에 {진주어#ㅈㅈㅇ}가 나옴) — It is difficult to write a book."
-      },
-      {
-       "id": "l3-dummy-it-s3-4",
-       "text": "4 it~that 강조구문 (“{바로#ㅂㄹ}”라고 해석함) — It was a soccer game that he watched yesterday."
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "It is true that I miss you every day",
    "ko": "내가 매일 너를 그리워한다는 건 사실이야"
-  }
+  },
+  "concept": {
+   "hook": "긴 주어(that절)는 뒤로 보내고, 앞자리는 it으로 채워요.",
+   "formula": [
+    [
+     "It",
+     "key"
+    ],
+    [
+     "be동사",
+     "verb"
+    ],
+    [
+     "형용사 / 명사",
+     "obj"
+    ],
+    [
+     "that",
+     "key"
+    ],
+    [
+     "주어 + 동사",
+     "subj"
+    ]
+   ],
+   "uses": [
+    [
+     "🎒",
+     "왜 쓸까?",
+     "머리가 무거운 문장 대신 짧은 주어 it"
+    ],
+    [
+     "🚫",
+     "it은 해석하지 않기",
+     "‘그것’이라고 옮기지 않아요"
+    ],
+    [
+     "💬",
+     "해석",
+     "~라는 것은 …하다"
+    ]
+   ],
+   "compare": {
+    "title": "가주어 vs 강조구문",
+    "items": [
+     {
+      "label": "가주어 It ~ that",
+      "text": "It is ~ that을 지우면 문장이 되지 않아요.",
+      "ex": "It is true that I miss you."
+     },
+     {
+      "label": "강조구문 It ~ that",
+      "text": "지우고 강조한 말을 제자리에 두면 원래 문장이 돼요.",
+      "ex": "It was you that I missed."
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "It is true that I miss you every day.",
+     "ko": "내가 매일 너를 그리워하는 건 사실이야.",
+     "hl": [
+      "It",
+      "that"
+     ]
+    },
+    {
+     "en": "It is surprising that he said yes.",
+     "ko": "그가 승낙했다는 것은 놀랍다.",
+     "hl": [
+      "It",
+      "that"
+     ]
+    },
+    {
+     "en": "It was a miracle that we met.",
+     "ko": "우리가 만난 건 기적이었어.",
+     "hl": [
+      "It",
+      "that"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "It is strange that he not came.",
+     "right": "It is strange that he didn’t come.",
+     "why": "that 뒤에는 주어 + 동사를 갖춘 문장"
+    },
+    {
+     "wrong": "그것은 사실이다, 내가 너를 그리워한다는 것.",
+     "right": "내가 너를 그리워한다는 것은 사실이다.",
+     "why": "가주어 it은 해석하지 않아요"
+    }
+   ],
+   "song": "‘~라는 건 사실이야 / 놀라워 / 기적이야’처럼 마음을 단단하게 말할 때."
+  },
+  "sheetSource": "3학년 3과 학습지 NO.5 · Grammar (1) 가주어 it 진주어 that"
  },
  {
   "id": "l3-cleft",
@@ -2371,44 +2545,56 @@
     "id": "l3-cleft-q6"
    },
    {
-    "type": "short",
-    "prompt": "James watched a soccer game yesterday.에서 James를 강조하는 문장 전체를 쓰세요.",
-    "answers": [
-     "It was James that watched a soccer game yesterday.",
-     "It was James who watched a soccer game yesterday."
-    ],
+    "type": "choice",
+    "prompt": "James watched a soccer game yesterday.에서 James를 강조한 문장으로 알맞은 것은?",
     "explanation": "It was + James + that + 나머지",
-    "placeholder": "It was …",
-    "id": "l3-cleft-q7"
+    "id": "l3-cleft-q7",
+    "options": [
+     "It was James watched a soccer game yesterday.",
+     "It was James that watched a soccer game yesterday.",
+     "It was James which watched a soccer game yesterday.",
+     "It is James that watch a soccer game yesterday."
+    ],
+    "answer": 1
    },
    {
-    "type": "short",
-    "prompt": "James watched a soccer game yesterday.에서 a soccer game을 강조하는 문장 전체를 쓰세요.",
-    "answers": [
+    "type": "choice",
+    "prompt": "James watched a soccer game yesterday.에서 a soccer game을 강조한 문장으로 알맞은 것은?",
+    "explanation": "It was + a soccer game + that + 나머지",
+    "id": "l3-cleft-q8",
+    "options": [
+     "It was a soccer game that James watched it yesterday.",
+     "It was James that a soccer game watched yesterday.",
+     "It was a soccer game who James watched yesterday.",
      "It was a soccer game that James watched yesterday."
     ],
-    "explanation": "It was + a soccer game + that + 나머지",
-    "placeholder": "It was …",
-    "id": "l3-cleft-q8"
+    "answer": 3
    },
    {
-    "type": "short",
-    "prompt": "I met 민수 yesterday.에서 yesterday를 강조하는 문장 전체를 쓰세요.",
-    "answers": [
-     "It was yesterday that I met 민수."
-    ],
+    "type": "choice",
+    "prompt": "I met 민수 yesterday.에서 yesterday를 강조한 문장으로 알맞은 것은?",
     "explanation": "시간 표현도 It was와 that 사이에 넣어 강조할 수 있어요.",
-    "placeholder": "It was …",
-    "id": "l3-cleft-q9"
+    "id": "l3-cleft-q9",
+    "options": [
+     "It was yesterday that I met 민수.",
+     "It was yesterday when that I met 민수.",
+     "It was I that met 민수 yesterday.",
+     "It is yesterday that I meet 민수."
+    ],
+    "answer": 0
    },
    {
-    "type": "short",
-    "prompt": "빈칸에 알맞은 한 단어를 쓰세요.\nIt was 민수 that I met yesterday.\n→ 내가 어제 만난 사람은 ______ 민수다.",
-    "answers": [
-     "바로"
-    ],
+    "type": "choice",
+    "prompt": "빈칸에 알맞은 말은?\nIt was 민수 that I met yesterday.\n→ 내가 어제 만난 사람은 ______ 민수다.",
     "explanation": "강조구문은 ‘…한 것은 바로 ~다’로 해석해요.",
-    "id": "l3-cleft-q10"
+    "id": "l3-cleft-q10",
+    "options": [
+     "바로",
+     "아마",
+     "결코",
+     "가끔"
+    ],
+    "answer": 0
    }
   ],
   "keywords": [
@@ -2485,61 +2671,108 @@
     "examples": []
    }
   ],
-  "sheet": {
-   "source": "3학년 3과 학습지 NO.5 · it ~ that 강조구문",
-   "sections": [
-    {
-     "title": "it ~ that 강조구문",
-     "lines": [
-      {
-       "id": "l3-cleft-s1-1",
-       "text": "- 형태: 문장에서 ({강조#ㄱㅈ})하고 싶은 부분을 It is/was와 that ({사이#ㅅㅇ})에 넣는다."
-      },
-      {
-       "id": "l3-cleft-s1-2",
-       "text": "- 해석: “~한 것은 ({바로#ㅂㄹ}) ~다”"
-      },
-      {
-       "id": "l3-cleft-s1-3",
-       "text": "James watched a soccer game yesterday. → It was ({James}) that watched a soccer game yesterday. (어제 축구 경기를 본 사람은 바로 James다.)"
-      },
-      {
-       "id": "l3-cleft-s1-4",
-       "text": "It was ({a soccer game}) that James watched yesterday. (James가 어제 본 것은 바로 축구 경기다.)"
-      },
-      {
-       "id": "l3-cleft-s1-5",
-       "text": "It was ({yesterday}) that James watched a soccer game. (James가 축구 경기를 본 것은 바로 어제다.)"
-      }
-     ]
-    },
-    {
-     "title": "강조구문 vs 가주어, 진주어 구분 Tip",
-     "lines": [
-      {
-       "id": "l3-cleft-s2-1",
-       "text": "It is ~ that을 지웠을 때, 그 사이에 있는 표현이 들어갈 빈자리가 있으면 ({강조구문;it~that 강조구문;it ~ that 강조구문#ㄱㅈㄱㅁ}) / 들어갈 빈자리가 없으면 ({가주어 진주어;가주어, 진주어;가주어·진주어;가주어#ㄱㅈㅇ ㅈㅈㅇ})"
-      },
-      {
-       "id": "l3-cleft-s2-2",
-       "text": "1) It was 민수 that I met yesterday. → {!강조구문*|가주어·진주어}"
-      },
-      {
-       "id": "l3-cleft-s2-3",
-       "text": "2) It is a fact that I met 민수 yesterday. → {!강조구문|가주어·진주어*}"
-      },
-      {
-       "id": "l3-cleft-s2-4",
-       "text": "3) It is true that penguins can’t fly. → {!강조구문|가주어·진주어*}"
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "It was you that held my hand that night",
    "ko": "그날 밤 내 손을 잡아 준 건 바로 너였어"
-  }
+  },
+  "concept": {
+   "hook": "강조하고 싶은 말을 It is/was와 that 사이에 넣어 ‘바로 ~’를 만들어요.",
+   "formula": [
+    [
+     "It is / was",
+     "key"
+    ],
+    [
+     "강조할 말",
+     "obj"
+    ],
+    [
+     "that",
+     "key"
+    ],
+    [
+     "나머지 문장",
+     "base"
+    ]
+   ],
+   "uses": [
+    [
+     "🎯",
+     "강조할 수 있는 것",
+     "주어 · 목적어 · 시간 · 장소"
+    ],
+    [
+     "💬",
+     "해석",
+     "…한 것은 바로 ~이다"
+    ],
+    [
+     "🧪",
+     "확인법",
+     "It was ~ that을 지우고 강조한 말을 제자리에 → 원래 문장"
+    ]
+   ],
+   "compare": {
+    "title": "한 문장, 세 가지 강조",
+    "items": [
+     {
+      "label": "주어 강조",
+      "text": "",
+      "ex": "It was James that watched a game yesterday."
+     },
+     {
+      "label": "목적어 강조",
+      "text": "",
+      "ex": "It was a game that James watched yesterday."
+     },
+     {
+      "label": "시간 강조",
+      "text": "",
+      "ex": "It was yesterday that James watched a game."
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "It was you that held my hand that night.",
+     "ko": "그날 밤 내 손을 잡아 준 건 바로 너였어.",
+     "hl": [
+      "It was",
+      "that"
+     ]
+    },
+    {
+     "en": "It is music that keeps me going.",
+     "ko": "나를 계속 나아가게 하는 건 바로 음악이야.",
+     "hl": [
+      "It is",
+      "that"
+     ]
+    },
+    {
+     "en": "It was in this room that we laughed together.",
+     "ko": "우리가 함께 웃던 곳은 바로 이 방이었어.",
+     "hl": [
+      "It was",
+      "that"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "It was yesterday which I met him.",
+     "right": "It was yesterday that I met him.",
+     "why": "강조구문은 that (사람이면 who도 가능)"
+    },
+    {
+     "wrong": "It was James watched the game.",
+     "right": "It was James that watched the game.",
+     "why": "that을 빠뜨리지 않아요"
+    }
+   ],
+   "song": "‘내가 기다린 건 바로 너야’처럼 한 단어에 힘을 실을 때 써요."
+  },
+  "sheetSource": "3학년 3과 학습지 NO.5 · it ~ that 강조구문"
  },
  {
   "id": "l3-nonrestrictive",
@@ -2799,40 +3032,56 @@
     "id": "l3-nonrestrictive-q6"
    },
    {
-    "type": "short",
-    "prompt": "접속사 + 대명사를 사용해 바꿔 쓰세요.\nI have an uncle, who teaches English at a middle school.\n→ I have an uncle, ______ teaches English at a middle school.",
-    "answers": [
-     "and he"
-    ],
+    "type": "choice",
+    "prompt": "접속사 + 대명사로 바꿔 쓸 때 빈칸에 알맞은 것은?\nI have an uncle, who teaches English at a middle school.\n→ I have an uncle, ______ teaches English at a middle school.",
     "explanation": "추가 설명이므로 and + 대명사 he",
-    "id": "l3-nonrestrictive-q7"
+    "id": "l3-nonrestrictive-q7",
+    "options": [
+     "and who",
+     "and he",
+     "and him",
+     "he and"
+    ],
+    "answer": 1
    },
    {
-    "type": "short",
-    "prompt": "접속사 + 대명사를 사용해 바꿔 쓰세요.\nWe went to the library, which was closed.\n→ We went to the library, ______ was closed.",
-    "answers": [
-     "but it"
-    ],
+    "type": "choice",
+    "prompt": "접속사 + 대명사로 바꿔 쓸 때 빈칸에 알맞은 것은?\nWe went to the library, which was closed.\n→ We went to the library, ______ was closed.",
     "explanation": "갔는데 닫혀 있었으므로 역접 but + it",
-    "id": "l3-nonrestrictive-q8"
-   },
-   {
-    "type": "short",
-    "prompt": "빈칸에 알맞은 대명사를 쓰세요.\nShe always helps me, which I really appreciate.\n→ She always helps me, and I really appreciate ______.",
-    "answers": [
-     "it"
+    "id": "l3-nonrestrictive-q8",
+    "options": [
+     "but it",
+     "but which",
+     "but that",
+     "but its"
     ],
-    "explanation": "which가 앞 문장 전체(그녀가 늘 도와주는 것)를 가리켜요.",
-    "id": "l3-nonrestrictive-q9"
+    "answer": 0
    },
    {
-    "type": "short",
-    "prompt": "계속적 용법에서 앞 문장 전체를 가리킬 수 있는 관계대명사를 쓰세요.",
-    "answers": [
+    "type": "choice",
+    "prompt": "빈칸에 알맞은 대명사는?\nShe always helps me, which I really appreciate.\n→ She always helps me, and I really appreciate ______.",
+    "explanation": "which가 앞 문장 전체(그녀가 늘 도와주는 것)를 가리켜요.",
+    "id": "l3-nonrestrictive-q9",
+    "options": [
+     "which",
+     "them",
+     "it",
+     "who"
+    ],
+    "answer": 2
+   },
+   {
+    "type": "choice",
+    "prompt": "계속적 용법에서 앞 문장 전체를 가리킬 수 있는 관계대명사는?",
+    "explanation": "예) He missed the deadline, which caused serious problems.",
+    "id": "l3-nonrestrictive-q10",
+    "options": [
+     "who",
+     "that",
+     "what",
      "which"
     ],
-    "explanation": "예) He missed the deadline, which caused serious problems.",
-    "id": "l3-nonrestrictive-q10"
+    "answer": 3
    }
   ],
   "keywords": [
@@ -2924,97 +3173,100 @@
     ]
    }
   ],
-  "sheet": {
-   "source": "3학년 3과 학습지 NO.7 · Grammar (2) 관계대명사 계속적 용법",
-   "sections": [
-    {
-     "title": "관계대명사",
-     "lines": [
-      {
-       "id": "l3-nonrestrictive-s1-1",
-       "text": "- 관계대명사의 역할: 두 문장을 ({연결#ㅇㄱ}) + 뒷 문장에서 사라진 명사를 ({대신#ㄷㅅ})함."
-      },
-      {
-       "id": "l3-nonrestrictive-s1-2",
-       "text": "- 관계대명사절의 역할: 앞에 나오는 명사인 ({선행사#ㅅㅎㅅ})를 꾸며줌."
-      },
-      {
-       "id": "l3-nonrestrictive-s1-3",
-       "text": "I know a girl. + The girl is a nurse. ⇒ I know a girl {who;that} is a nurse."
-      },
-      {
-       "id": "l3-nonrestrictive-s1-4",
-       "text": "I’m reading the book. + Mom bought the book. ⇒ the book {which;that} Mom bought."
-      },
-      {
-       "id": "l3-nonrestrictive-s1-5",
-       "text": "사람 — 주격 {who} / 목적격 {whom;who(m);who}"
-      },
-      {
-       "id": "l3-nonrestrictive-s1-6",
-       "text": "사물, 동물 — 주격 {which} / 목적격 {which}"
-      },
-      {
-       "id": "l3-nonrestrictive-s1-7",
-       "text": "사람, 사물, 동물 — 주격 {that} / 목적격 {that}"
-      }
-     ]
-    },
-    {
-     "title": "제한적 용법 vs 계속적 용법",
-     "lines": [
-      {
-       "id": "l3-nonrestrictive-s2-1",
-       "text": "ⓐ She has two sons who became doctors. → 그녀는 ({의사가 된}) 2명의 아들이 있다."
-      },
-      {
-       "id": "l3-nonrestrictive-s2-2",
-       "text": "ⓑ She has two sons, who became doctors. → 그녀는 2명의 아들이 ({있고;있는데}), ({그들은;그들은 모두;그 둘은;둘 다}) 의사가 되었다."
-      },
-      {
-       "id": "l3-nonrestrictive-s2-3",
-       "text": "({!ⓐ*|ⓑ}) 문장: 의사인 2명의 아들 외에도 더 많은 아들이 있을 수 있음."
-      },
-      {
-       "id": "l3-nonrestrictive-s2-4",
-       "text": "({!ⓐ|ⓑ*}) 문장: 아들이 딱 2명인데, 둘 다 의사가 되었음."
-      },
-      {
-       "id": "l3-nonrestrictive-s2-5",
-       "text": "쓰임 — 제한적: 그 대상을 특정한 것으로 {제한#ㅈㅎ}시킴 / 계속적: 그 대상에 대한 {추가#ㅊㄱ} 설명을 덧붙임"
-      },
-      {
-       "id": "l3-nonrestrictive-s2-6",
-       "text": "콤마(,) — 제한적 {!O|X*} / 계속적 {!O*|X}"
-      },
-      {
-       "id": "l3-nonrestrictive-s2-7",
-       "text": "종류 — 제한적 {who(m);who;whom#w____}, {which#w____}, {that#t___} / 계속적 {who(m);who;whom#w____}, {which#w____}"
-      },
-      {
-       "id": "l3-nonrestrictive-s2-8",
-       "text": "생략 — 제한적: ({목적})격 관계대명사 생략 가능 / 계속적: ({목적})격 관계대명사 생략 {!가능|불가*}"
-      },
-      {
-       "id": "l3-nonrestrictive-s2-9",
-       "text": "※ 관계대명사의 계속적 용법 = , {접속사#ㅈㅅㅅ}(and 또는 but) + {대명사#ㄷㅁㅅ}로 바꿔 쓸 수 있음"
-      },
-      {
-       "id": "l3-nonrestrictive-s2-10",
-       "text": "I have a daughter, who lives in Seoul. = I have a daughter, {and she} lives in Seoul."
-      },
-      {
-       "id": "l3-nonrestrictive-s2-11",
-       "text": "Yesterday I bought a blouse, which was too small for me. = Yesterday I bought a blouse, {but it} was too small for me."
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "I think of you, who always smile at me",
    "ko": "나는 너를 떠올려, 언제나 나에게 웃어 주는 너를"
-  }
+  },
+  "concept": {
+   "hook": "쉼표(,) 뒤에서 앞 명사에 정보를 하나 더 덧붙여요.",
+   "formula": [
+    [
+     "명사",
+     "obj"
+    ],
+    [
+     ",",
+     "key"
+    ],
+    [
+     "who / which",
+     "key"
+    ],
+    [
+     "덧붙이는 설명",
+     "base"
+    ]
+   ],
+   "uses": [
+    [
+     "➕",
+     "덧붙이기",
+     "‘그리고 / 그런데 그 사람(것)은’"
+    ],
+    [
+     "👤",
+     "사람은 who · 사물은 which",
+     "that은 쓰지 않아요"
+    ],
+    [
+     "🧾",
+     "앞 문장 전체",
+     "which는 앞 문장 전체를 받을 수도 있어요"
+    ]
+   ],
+   "compare": {
+    "title": "쉼표 하나 차이",
+    "items": [
+     {
+      "label": "제한적 (쉼표 X)",
+      "text": "의사가 된 두 아들 (다른 아들이 더 있을 수도)",
+      "ex": "She has two sons who became doctors."
+     },
+     {
+      "label": "계속적 (쉼표 O)",
+      "text": "아들은 두 명, 그리고 둘 다 의사",
+      "ex": "She has two sons, who became doctors."
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "I think of you, who always smile at me.",
+     "ko": "항상 나에게 웃어 주는 너를 생각해.",
+     "hl": [
+      ", who"
+     ]
+    },
+    {
+     "en": "We went to the beach, which was full of stars.",
+     "ko": "우리는 해변에 갔는데, 그곳은 별로 가득했어.",
+     "hl": [
+      ", which"
+     ]
+    },
+    {
+     "en": "He said sorry, which made me cry.",
+     "ko": "그가 미안하다고 했는데, 그 말이 나를 울렸어.",
+     "hl": [
+      ", which"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "I met Mina, that is my best friend.",
+     "right": "I met Mina, who is my best friend.",
+     "why": "계속적 용법에는 that을 쓰지 않아요"
+    },
+    {
+     "wrong": "I love this song, I listen to every day.",
+     "right": "I love this song, which I listen to every day.",
+     "why": "계속적 용법에서는 관계대명사를 생략하지 않아요"
+    }
+   ],
+   "song": "사람이나 장면에 한 번 더 설명을 붙이고 싶을 때, 쉼표와 함께 이어 써요."
+  },
+  "sheetSource": "3학년 3과 학습지 NO.7 · Grammar (2) 관계대명사 계속적 용법"
  },
  {
   "id": "l4-present-perfect-progressive",
@@ -3254,40 +3506,56 @@
     "id": "l4-present-perfect-progressive-q6"
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 동사를 현재완료 진행형으로 쓰세요.\nHe ______ Chinese since last month. (learn)",
-    "answers": [
-     "has been learning"
-    ],
+    "type": "choice",
+    "prompt": "괄호 안의 동사를 현재완료 진행형으로 바르게 쓴 것은?\nHe ______ Chinese since last month. (learn)",
     "explanation": "주어 He → has been learning",
-    "id": "l4-present-perfect-progressive-q7"
+    "id": "l4-present-perfect-progressive-q7",
+    "options": [
+     "have been learning",
+     "has been learning",
+     "has learning",
+     "is been learning"
+    ],
+    "answer": 1
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 동사를 현재완료 진행형으로 쓰세요.\nWe ______ pizza since two o’clock. (make)",
-    "answers": [
-     "have been making"
-    ],
+    "type": "choice",
+    "prompt": "괄호 안의 동사를 현재완료 진행형으로 바르게 쓴 것은?\nWe ______ pizza since two o’clock. (make)",
     "explanation": "주어 We → have been making",
-    "id": "l4-present-perfect-progressive-q8"
-   },
-   {
-    "type": "short",
-    "prompt": "괄호 안의 동사를 현재완료 진행형으로 쓰세요.\nI ______ English for more than ten years. (study)",
-    "answers": [
-     "have been studying"
+    "id": "l4-present-perfect-progressive-q8",
+    "options": [
+     "has been making",
+     "have been made",
+     "have been making",
+     "are making"
     ],
-    "explanation": "주어 I → have been studying",
-    "id": "l4-present-perfect-progressive-q9"
+    "answer": 2
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 동사를 현재완료 진행형으로 쓰세요.\nTom ______ the game for three hours. (play)",
-    "answers": [
+    "type": "choice",
+    "prompt": "괄호 안의 동사를 현재완료 진행형으로 바르게 쓴 것은?\nI ______ English for more than ten years. (study)",
+    "explanation": "주어 I → have been studying",
+    "id": "l4-present-perfect-progressive-q9",
+    "options": [
+     "has been studying",
+     "have studying",
+     "have been studying",
+     "am been studying"
+    ],
+    "answer": 2
+   },
+   {
+    "type": "choice",
+    "prompt": "괄호 안의 동사를 현재완료 진행형으로 바르게 쓴 것은?\nTom ______ the game for three hours. (play)",
+    "explanation": "주어 Tom(3인칭 단수) → has been playing",
+    "id": "l4-present-perfect-progressive-q10",
+    "options": [
+     "have been playing",
+     "has been played",
+     "is been playing",
      "has been playing"
     ],
-    "explanation": "주어 Tom(3인칭 단수) → has been playing",
-    "id": "l4-present-perfect-progressive-q10"
+    "answer": 3
    }
   ],
   "keywords": [
@@ -3375,82 +3643,105 @@
     ]
    }
   ],
-  "sheet": {
-   "source": "3학년 4과 학습지 문법(1) NO.4 · 현재완료 진행형",
-   "sections": [
-    {
-     "title": "현재완료 시제 vs 단순 과거시제",
-     "lines": [
-      {
-       "id": "l4-present-perfect-progressive-s1-1",
-       "text": "'단순 과거'는 과거의 특정한 시점에서 딱 끝나버린 ({점#ㅈ})의 시제, '현재완료'는 과거에 일어난 일이 현재까지 영향을 미칠 때 쓰는 ({선#ㅅ})의 시제입니다."
-      },
-      {
-       "id": "l4-present-perfect-progressive-s1-2",
-       "text": "• 민수(I lost my key.): 지금은 찾았는지 못 찾았는지 {!알 수 있다|알 수 없다*}."
-      },
-      {
-       "id": "l4-present-perfect-progressive-s1-3",
-       "text": "• 수진(I have lost my key.): 그 결과, 지금도 열쇠가 {!있다|없다*}."
-      },
-      {
-       "id": "l4-present-perfect-progressive-s1-4",
-       "text": "정답: 100% 지금도 집에 못 들어가는 사람은 ({현재완료#ㅎㅈㅇㄹ}) 시제를 사용한 ({수진})이다!"
-      }
-     ]
-    },
-    {
-     "title": "현재완료와 같이 쓸 수 있는 표현, 없는 표현",
-     "lines": [
-      {
-       "id": "l4-present-perfect-progressive-s2-1",
-       "text": "명백한 과거 표현: {last#지난 ~} ~, {yesterday#어제}, ~ {ago#전에}, {when#언제?}"
-      },
-      {
-       "id": "l4-present-perfect-progressive-s2-2",
-       "text": "① He went to Japan last year. → {!O*|X}   ② He has gone to Japan last year. → {!O|X*}"
-      },
-      {
-       "id": "l4-present-perfect-progressive-s2-3",
-       "text": "He has lived in Seoul {since#~이래로} 2020. / She has studied English {for#~동안} three years."
-      },
-      {
-       "id": "l4-present-perfect-progressive-s2-4",
-       "text": "① He visited Busan last weekend. {!O*|X}  ② She has finished her work yesterday. {!O|X*}"
-      },
-      {
-       "id": "l4-present-perfect-progressive-s2-5",
-       "text": "③ They have lived in Seoul for five years. {!O*|X}  ④ I have met him two days ago. {!O|X*}"
-      }
-     ]
-    },
-    {
-     "title": "현재완료의 진행형",
-     "lines": [
-      {
-       "id": "l4-present-perfect-progressive-s3-1",
-       "text": "[긍정문] I have been waiting here for two hours. → 기본 형식은 「 {have#h___} / {has#h__} + been + {~ing;-ing;ing;동사ing;동사원형+ing#~____} 」"
-      },
-      {
-       "id": "l4-present-perfect-progressive-s3-2",
-       "text": "[부정문] James has not been playing basketball for the past few months. → have / has 바로 {!앞|뒤*}에 {not}을 붙인다!"
-      },
-      {
-       "id": "l4-present-perfect-progressive-s3-3",
-       "text": "[의문문] Have you been waiting long? → {have;Have#h___} / {has;Has#h__}가 주어 앞으로 나간다. 대답할 때도 have / has로 대답한다."
-      },
-      {
-       "id": "l4-present-perfect-progressive-s3-4",
-       "text": "How long have you been waiting? → 의문사가 있는 경우 문장의 맨 {!앞*|뒤}에 붙인다!"
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "I have been waiting for this moment all year",
    "ko": "나는 일 년 내내 이 순간을 기다려 왔어"
-  }
+  },
+  "concept": {
+   "hook": "과거에 시작해 지금도 계속 ~하고 있는 일을 말해요.",
+   "formula": [
+    [
+     "주어",
+     "subj"
+    ],
+    [
+     "have / has",
+     "key"
+    ],
+    [
+     "been",
+     "key"
+    ],
+    [
+     "동사-ing",
+     "verb"
+    ],
+    [
+     "(for / since)",
+     "rest"
+    ]
+   ],
+   "uses": [
+    [
+     "📈",
+     "지금도 계속",
+     "과거부터 지금까지 이어지는 동작"
+    ],
+    [
+     "⏳",
+     "for + 기간",
+     "for two hours · for a year"
+    ],
+    [
+     "📍",
+     "since + 시작점",
+     "since last month · since I met you"
+    ]
+   ],
+   "compare": {
+    "title": "현재완료 vs 현재완료 진행형",
+    "items": [
+     {
+      "label": "have + p.p.",
+      "text": "결과·경험·완료",
+      "ex": "I have lost my key."
+     },
+     {
+      "label": "have been + -ing",
+      "text": "지금도 계속 진행 중",
+      "ex": "I have been waiting for two hours."
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "I have been waiting for this moment all year.",
+     "ko": "나는 일 년 내내 이 순간을 기다려 왔어.",
+     "hl": [
+      "have been waiting"
+     ]
+    },
+    {
+     "en": "She has been learning the guitar since March.",
+     "ko": "그녀는 3월부터 기타를 배우고 있어.",
+     "hl": [
+      "has been learning"
+     ]
+    },
+    {
+     "en": "How long have you been dreaming of this?",
+     "ko": "얼마나 오래 이걸 꿈꿔 왔니?",
+     "hl": [
+      "have",
+      "been dreaming"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "He have been running.",
+     "right": "He has been running.",
+     "why": "3인칭 단수 주어는 has"
+    },
+    {
+     "wrong": "I have been studying yesterday.",
+     "right": "I studied yesterday.",
+     "why": "yesterday 같은 명백한 과거와 함께 쓰지 않아요"
+    }
+   ],
+   "song": "‘오래도록 ~해 왔어’처럼 시간이 쌓인 마음을 표현할 때 좋아요."
+  },
+  "sheetSource": "3학년 4과 학습지 문법(1) NO.4 · 현재완료 진행형"
  },
  {
   "id": "l4-wh-to",
@@ -3745,40 +4036,56 @@
     "id": "l4-wh-to-q6"
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 말을 배열해 빈칸을 채우세요.\nHe asked me ______. (to, the washing machine, how, use)",
-    "answers": [
+    "type": "choice",
+    "prompt": "괄호 안의 말을 바르게 배열한 것은?\nHe asked me ______. (to, the washing machine, how, use)",
+    "explanation": "how to + 동사원형 + 목적어",
+    "id": "l4-wh-to-q7",
+    "options": [
+     "how use to the washing machine",
+     "to how use the washing machine",
+     "how to using the washing machine",
      "how to use the washing machine"
     ],
-    "explanation": "how to + 동사원형 + 목적어",
-    "id": "l4-wh-to-q7"
+    "answer": 3
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 말을 배열해 빈칸을 채우세요.\nSimon forgot ______. (to, his parents, when, visit)",
-    "answers": [
-     "when to visit his parents"
-    ],
+    "type": "choice",
+    "prompt": "괄호 안의 말을 바르게 배열한 것은?\nSimon forgot ______. (to, his parents, when, visit)",
     "explanation": "when to visit + 목적어",
-    "id": "l4-wh-to-q8"
+    "id": "l4-wh-to-q8",
+    "options": [
+     "to when visit his parents",
+     "when visit to his parents",
+     "when to visit his parents",
+     "when to visiting his parents"
+    ],
+    "answer": 2
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 말을 배열해 빈칸을 채우세요.\nI don’t know ______. (to, for him, what, buy)",
-    "answers": [
-     "what to buy for him"
-    ],
+    "type": "choice",
+    "prompt": "괄호 안의 말을 바르게 배열한 것은?\nI don’t know ______. (to, for him, what, buy)",
     "explanation": "what to buy + for him",
-    "id": "l4-wh-to-q9"
+    "id": "l4-wh-to-q9",
+    "options": [
+     "what buy to for him",
+     "to what buy for him",
+     "what to buy for him",
+     "what to buying for him"
+    ],
+    "answer": 2
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 말을 배열해 빈칸을 채우세요.\nI haven't decided ______ yet. (to, dinner, have, tonight, where)",
-    "answers": [
-     "where to have dinner tonight"
-    ],
+    "type": "choice",
+    "prompt": "괄호 안의 말을 바르게 배열한 것은?\nI haven't decided ______ yet. (to, dinner, have, tonight, where)",
     "explanation": "where to have dinner + tonight",
-    "id": "l4-wh-to-q10"
+    "id": "l4-wh-to-q10",
+    "options": [
+     "where to have dinner tonight",
+     "where have to dinner tonight",
+     "to where have dinner tonight",
+     "where to having dinner tonight"
+    ],
+    "answer": 0
    }
   ],
   "keywords": [
@@ -3862,98 +4169,111 @@
     ]
    }
   ],
-  "sheet": {
-   "source": "3학년 4과 학습지 문법(2) NO.6 · 의문사+to부정사",
-   "sections": [
-    {
-     "title": "의문사+to부정사의 종류",
-     "lines": [
-      {
-       "id": "l4-wh-to-s1-1",
-       "text": "what + to부정사 → {무엇을 (해야) 할지;무엇을 할지;무엇을 해야 할지#무엇을 …}"
-      },
-      {
-       "id": "l4-wh-to-s1-2",
-       "text": "how + to부정사 → {어떻게 (해야) 할지;어떻게 할지;어떻게 해야 할지;하는 법;~하는 법;하는 방법#어떻게 … / ~하는 법}"
-      },
-      {
-       "id": "l4-wh-to-s1-3",
-       "text": "where + to부정사 → {어디서 (해야) 할지;어디로 (해야) 할지;어디에서 (해야) 할지;어디서 할지;어디로 갈지#어디서(어디로) …}"
-      },
-      {
-       "id": "l4-wh-to-s1-4",
-       "text": "when + to부정사 → {언제 (해야) 할지;언제 할지;언제 해야 할지#언제 …}"
-      },
-      {
-       "id": "l4-wh-to-s1-5",
-       "text": "who(m) + to부정사 → {누구를 (해야) 할지;누구를 할지;누구를 해야 할지;누구와 (해야) 할지#누구를 …}"
-      },
-      {
-       "id": "l4-wh-to-s1-6",
-       "text": "which + to부정사 → {어느 것을 (해야) 할지;어느 것을 할지;어느 것을 해야 할지;어떤 것을 (해야) 할지#어느 것을 …}"
-      },
-      {
-       "id": "l4-wh-to-s1-7",
-       "text": "I don’t know what to eat for lunch. → 나는 점심으로 ({무엇을 먹어야 할지;무엇을 먹을지;뭘 먹어야 할지;뭘 먹을지}) 모르겠어."
-      },
-      {
-       "id": "l4-wh-to-s1-8",
-       "text": "Can you show me where to find a hospital? → 병원을 ({어디서 찾아야 할지;어디에서 찾아야 할지;어디서 찾을지}) 보여줄 수 있어?"
-      }
-     ]
-    },
-    {
-     "title": "의문사 + to부정사의 쓰임",
-     "lines": [
-      {
-       "id": "l4-wh-to-s2-1",
-       "text": "▶ 문장 내에서 {명사#ㅁㅅ}처럼 {주어#ㅈㅇ}, {목적어#ㅁㅈㅇ}, {보어#ㅂㅇ} 역할을 함."
-      },
-      {
-       "id": "l4-wh-to-s2-2",
-       "text": "1) How to live a life is important. → {!주어*|목적어|보어}"
-      },
-      {
-       "id": "l4-wh-to-s2-3",
-       "text": "2) I taught myself how to play the piano. → {!주어|목적어*|보어}"
-      },
-      {
-       "id": "l4-wh-to-s2-4",
-       "text": "3) The problem is how to get there. → {!주어|목적어|보어*}"
-      },
-      {
-       "id": "l4-wh-to-s2-5",
-       "text": "4) To know how to wait is the great secret of success. → {!주어|목적어*|보어}"
-      }
-     ]
-    },
-    {
-     "title": "바꿔 쓰기",
-     "lines": [
-      {
-       "id": "l4-wh-to-s3-1",
-       "text": "▶ 의문사+to부정사는 의문사 + {주어#ㅈㅇ} + {should#s_____} + {동사원형#ㄷㅅㅇㅎ}으로 바꿔 쓸 수 있다."
-      },
-      {
-       "id": "l4-wh-to-s3-2",
-       "text": "Can you tell me what to do next? → Can you tell me {what I should do} next?"
-      },
-      {
-       "id": "l4-wh-to-s3-3",
-       "text": "He hasn’t decided when to leave. → He hasn’t decided {when he should leave}."
-      },
-      {
-       "id": "l4-wh-to-s3-4",
-       "text": "I don’t know where to park my car. → I don’t know {where I should park} my car."
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "I still don’t know what to say to you",
    "ko": "아직도 너에게 무슨 말을 해야 할지 모르겠어"
-  }
+  },
+  "concept": {
+   "hook": "‘무엇을 / 어떻게 / 어디서 ~할지’를 짧게 말해요.",
+   "formula": [
+    [
+     "what / how / where …",
+     "key"
+    ],
+    [
+     "to",
+     "key"
+    ],
+    [
+     "동사원형",
+     "verb"
+    ]
+   ],
+   "uses": [
+    [
+     "❓",
+     "what to",
+     "무엇을 ~할지"
+    ],
+    [
+     "🛠️",
+     "how to",
+     "어떻게 ~할지 · ~하는 법"
+    ],
+    [
+     "🧭",
+     "where to",
+     "어디서(어디로) ~할지"
+    ],
+    [
+     "⏰",
+     "when to",
+     "언제 ~할지"
+    ],
+    [
+     "👥",
+     "who(m) to",
+     "누구를 ~할지"
+    ],
+    [
+     "👉",
+     "which to",
+     "어느 것을 ~할지"
+    ]
+   ],
+   "compare": {
+    "title": "같은 뜻, 두 가지 모양",
+    "items": [
+     {
+      "label": "의문사 + to부정사",
+      "text": "짧고 간단하게",
+      "ex": "I don’t know what to say."
+     },
+     {
+      "label": "의문사 + 주어 + should",
+      "text": "주어를 드러내서",
+      "ex": "I don’t know what I should say."
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "I still don’t know what to say to you.",
+     "ko": "너에게 무슨 말을 해야 할지 아직 모르겠어.",
+     "hl": [
+      "what to say"
+     ]
+    },
+    {
+     "en": "Teach me how to smile again.",
+     "ko": "다시 웃는 법을 알려 줘.",
+     "hl": [
+      "how to smile"
+     ]
+    },
+    {
+     "en": "We decided where to meet.",
+     "ko": "우리는 어디서 만날지 정했어.",
+     "hl": [
+      "where to meet"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "I don’t know what to doing.",
+     "right": "I don’t know what to do.",
+     "why": "to 뒤에는 동사원형"
+    },
+    {
+     "wrong": "I don’t know why to go.",
+     "right": "I don’t know why I should go.",
+     "why": "why to는 기본 표현으로 쓰지 않아요"
+    }
+   ],
+   "song": "망설임이 담긴 줄 — ‘어떻게 해야 할지, 뭐라고 해야 할지’에 써 보세요."
+  },
+  "sheetSource": "3학년 4과 학습지 문법(2) NO.6 · 의문사+to부정사"
  },
  {
   "id": "l6-past-perfect",
@@ -4178,41 +4498,56 @@
     "id": "l6-past-perfect-q6"
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 말을 알맞은 시제로 쓰세요.\nI got on the bus and remembered that I ______ the door. (not, lock)",
-    "answers": [
-     "had not locked",
-     "hadn’t locked"
-    ],
+    "type": "choice",
+    "prompt": "괄호 안의 말을 알맞은 시제로 쓴 것은?\nI got on the bus and remembered that I ______ the door. (not, lock)",
     "explanation": "문을 잠그지 않은 것이 기억한 것보다 먼저이므로 과거완료예요.",
-    "id": "l6-past-perfect-q7"
+    "id": "l6-past-perfect-q7",
+    "options": [
+     "have not locked",
+     "had not locked",
+     "didn’t locked",
+     "had not lock"
+    ],
+    "answer": 1
    },
    {
-    "type": "short",
-    "prompt": "어법상 틀린 부분을 고쳐 쓰세요.\nWhen Sue came home, Peter had already went to bed.\n→ went를 무엇으로?",
-    "answers": [
-     "gone"
-    ],
+    "type": "choice",
+    "prompt": "어법상 틀린 부분을 바르게 고친 것은?\nWhen Sue came home, Peter had already went to bed.\n→ went를 무엇으로?",
     "explanation": "had 뒤에는 과거분사 gone을 써요.",
-    "id": "l6-past-perfect-q8"
+    "id": "l6-past-perfect-q8",
+    "options": [
+     "gone",
+     "go",
+     "going",
+     "goes"
+    ],
+    "answer": 0
    },
    {
-    "type": "short",
-    "prompt": "어법상 틀린 부분을 고쳐 쓰세요.\nDad asked me if I has cleaned my room.\n→ has를 무엇으로?",
-    "answers": [
-     "had"
-    ],
+    "type": "choice",
+    "prompt": "어법상 틀린 부분을 바르게 고친 것은?\nDad asked me if I has cleaned my room.\n→ has를 무엇으로?",
     "explanation": "asked(과거)보다 이전 일이므로 had cleaned예요.",
-    "id": "l6-past-perfect-q9"
+    "id": "l6-past-perfect-q9",
+    "options": [
+     "had",
+     "have",
+     "having",
+     "was"
+    ],
+    "answer": 0
    },
    {
-    "type": "short",
-    "prompt": "어법상 틀린 부분을 고쳐 쓰세요.\nI don’t want to see the movie because I had already seen it.\n→ had를 무엇으로?",
-    "answers": [
-     "have"
-    ],
+    "type": "choice",
+    "prompt": "어법상 틀린 부분을 바르게 고친 것은?\nI don’t want to see the movie because I had already seen it.\n→ had를 무엇으로?",
     "explanation": "기준이 현재(don’t want)이므로 현재완료 have already seen이에요.",
-    "id": "l6-past-perfect-q10"
+    "id": "l6-past-perfect-q10",
+    "options": [
+     "have",
+     "has",
+     "having",
+     "was"
+    ],
+    "answer": 0
    }
   ],
   "keywords": [
@@ -4309,82 +4644,96 @@
     ]
    }
   ],
-  "sheet": {
-   "source": "3학년 6과 학습지 NO.5 · Grammar (1) 과거완료",
-   "sections": [
-    {
-     "title": "과거완료",
-     "lines": [
-      {
-       "id": "l6-past-perfect-s1-1",
-       "text": "- 형태: {had} + {p.p.;pp;과거분사#p.p.}"
-      },
-      {
-       "id": "l6-past-perfect-s1-2",
-       "text": "- 쓰임 1) 과거보다 더 ({이전#ㅇㅈ})에 시작된 일이 ({과거#ㄱㄱ})의 어느 시점까지 영향을 미친 경우"
-      },
-      {
-       "id": "l6-past-perfect-s1-3",
-       "text": "- 쓰임 2) 과거에 일어난 ({두#ㄷ}) 가지 일의 ({순서#ㅅㅅ})를 나타내기 위해 ({먼저#ㅁㅈ}) 일어난 일을 나타낼 때"
-      },
-      {
-       "id": "l6-past-perfect-s1-4",
-       "text": "그는 지난주까지 한 번도 축구를 해 본 적이 없었다. → He {had never played} football until last week."
-      },
-      {
-       "id": "l6-past-perfect-s1-5",
-       "text": "내가 역에 도착했을 때, 기차가 이미 떠난 뒤였다. → When I {arrived} at the station, the train {had} already {left}."
-      },
-      {
-       "id": "l6-past-perfect-s1-6",
-       "text": "[QUIZ] My room is dirty. I {haven’t;haven't;have not} {cleaned} it for weeks."
-      },
-      {
-       "id": "l6-past-perfect-s1-7",
-       "text": "[QUIZ] My room was dirty. I {hadn’t;hadn't;had not} {cleaned} it for weeks."
-      }
-     ]
-    },
-    {
-     "title": "과거완료 용법",
-     "lines": [
-      {
-       "id": "l6-past-perfect-s2-1",
-       "text": "The exam had already started when I entered the classroom. → {!완료*|결과|경험|계속}"
-      },
-      {
-       "id": "l6-past-perfect-s2-2",
-       "text": "She had gone out when I visited her house. → {!완료|결과*|경험|계속}"
-      },
-      {
-       "id": "l6-past-perfect-s2-3",
-       "text": "James said that he had read the book. → {!완료|결과|경험*|계속}"
-      },
-      {
-       "id": "l6-past-perfect-s2-4",
-       "text": "I had lived with my parents until I was 20. → {!완료|결과|경험|계속*}"
-      }
-     ]
-    },
-    {
-     "title": "과거시제로 바꿔 쓰기",
-     "lines": [
-      {
-       "id": "l6-past-perfect-s3-1",
-       "text": "두 동작이 거의 동시에 일어남: When I had called her a liar, she yelled at me. = When I {called} her a liar, she yelled at me."
-      },
-      {
-       "id": "l6-past-perfect-s3-2",
-       "text": "before, after로 전후 관계가 분명함: I had fallen asleep before Mom came home. = I {fell} asleep before Mom came home."
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "I had never felt this way before I met you",
    "ko": "너를 만나기 전엔 이런 기분을 느껴 본 적이 없었어"
-  }
+  },
+  "concept": {
+   "hook": "과거의 어느 때보다 더 먼저 일어난 일을 had + p.p.로 표시해요.",
+   "formula": [
+    [
+     "주어",
+     "subj"
+    ],
+    [
+     "had",
+     "key"
+    ],
+    [
+     "과거분사 (p.p.)",
+     "verb"
+    ]
+   ],
+   "uses": [
+    [
+     "⏮️",
+     "더 먼저 일어난 일",
+     "과거의 두 일 중 앞선 일"
+    ],
+    [
+     "🔗",
+     "과거의 그때까지",
+     "그때까지의 완료·경험·계속"
+    ],
+    [
+     "🧩",
+     "p.p. 확인",
+     "go → gone · see → seen · write → written"
+    ]
+   ],
+   "compare": {
+    "title": "기준이 언제일까?",
+    "items": [
+     {
+      "label": "현재완료 (기준: 지금)",
+      "text": "지금과 과거를 연결",
+      "ex": "My room is dirty. I haven’t cleaned it."
+     },
+     {
+      "label": "과거완료 (기준: 과거)",
+      "text": "과거와 더 과거를 연결",
+      "ex": "My room was dirty. I hadn’t cleaned it."
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "I had never felt this way before I met you.",
+     "ko": "너를 만나기 전엔 이런 기분을 느껴 본 적이 없었어.",
+     "hl": [
+      "had never felt"
+     ]
+    },
+    {
+     "en": "When I arrived, the train had already left.",
+     "ko": "내가 도착했을 때 기차는 이미 떠나 있었어.",
+     "hl": [
+      "had already left"
+     ]
+    },
+    {
+     "en": "She said that she had read the letter.",
+     "ko": "그녀는 그 편지를 읽었다고 말했어.",
+     "hl": [
+      "had read"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "He had went to bed.",
+     "right": "He had gone to bed.",
+     "why": "had 뒤에는 과거형이 아닌 과거분사"
+    },
+    {
+     "wrong": "I don’t want to see it because I had seen it.",
+     "right": "I don’t want to see it because I have seen it.",
+     "why": "기준이 지금이면 현재완료"
+    }
+   ],
+   "song": "‘너를 만나기 전엔 ~한 적이 없었어’처럼 시간의 앞뒤를 보여 줄 때."
+  },
+  "sheetSource": "3학년 6과 학습지 NO.5 · Grammar (1) 과거완료"
  },
  {
   "id": "l6-what",
@@ -4622,40 +4971,56 @@
     "id": "l6-what-q6"
    },
    {
-    "type": "short",
-    "prompt": "관계대명사 what을 사용해 두 문장을 연결하세요.\nI know the thing. + You mean it.\n→ I know ______.",
-    "answers": [
-     "what you mean"
-    ],
+    "type": "choice",
+    "prompt": "관계대명사 what으로 두 문장을 연결할 때 빈칸에 알맞은 것은?\nI know the thing. + You mean it.\n→ I know ______.",
     "explanation": "the thing + it을 what 하나로 바꿔요.",
-    "id": "l6-what-q7"
+    "id": "l6-what-q7",
+    "options": [
+     "what you mean it",
+     "the thing what you mean",
+     "what you mean",
+     "which you mean"
+    ],
+    "answer": 2
    },
    {
-    "type": "short",
-    "prompt": "관계대명사 what을 사용해 두 문장을 연결하세요.\nThe thing gave us a big shock. + We saw it last night.\n→ ______ gave us a big shock.",
-    "answers": [
+    "type": "choice",
+    "prompt": "관계대명사 what으로 두 문장을 연결할 때 빈칸에 알맞은 것은?\nThe thing gave us a big shock. + We saw it last night.\n→ ______ gave us a big shock.",
+    "explanation": "what절이 문장의 주어가 돼요.",
+    "id": "l6-what-q8",
+    "options": [
+     "What we saw it last night",
+     "The thing what we saw last night",
+     "Which we saw last night",
      "What we saw last night"
     ],
-    "explanation": "what절이 문장의 주어가 돼요.",
-    "id": "l6-what-q8"
+    "answer": 3
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 단어를 배열해 빈칸을 채우세요.\n나를 화나게 한 것은 그가 미안하다고 말하지 않았다는 것이다.\n______ is that he didn’t say sorry. (made, angry, what, me)",
-    "answers": [
+    "type": "choice",
+    "prompt": "괄호 안의 단어를 바르게 배열한 것은?\n나를 화나게 한 것은 그가 미안하다고 말하지 않았다는 것이다.\n______ is that he didn’t say sorry. (made, angry, what, me)",
+    "explanation": "what이 주어 역할을 하는 명사절이에요.",
+    "id": "l6-what-q9",
+    "options": [
+     "What me made angry",
+     "That made me angry",
+     "What made angry me",
      "What made me angry"
     ],
-    "explanation": "what이 주어 역할을 하는 명사절이에요.",
-    "id": "l6-what-q9"
+    "answer": 3
    },
    {
-    "type": "short",
-    "prompt": "어법상 틀린 부분을 찾아 삭제할 단어를 쓰세요.\nWhat they are doing it seems wrong.",
-    "answers": [
-     "it"
-    ],
+    "type": "choice",
+    "prompt": "어법상 틀린 문장에서 빼야 할 단어는?\nWhat they are doing it seems wrong.",
     "explanation": "What they are doing이 주어이므로 it은 필요 없어요.",
-    "id": "l6-what-q10"
+    "id": "l6-what-q10",
+    "options": [
+     "What",
+     "it",
+     "are",
+     "seems"
+    ],
+    "answer": 1
    }
   ],
   "keywords": [
@@ -4733,77 +5098,100 @@
     "examples": []
    }
   ],
-  "sheet": {
-   "source": "3학년 6과 학습지 NO.7 · Grammar (2) 관계대명사 what",
-   "sections": [
-    {
-     "title": "관계대명사 복습",
-     "lines": [
-      {
-       "id": "l6-what-s1-1",
-       "text": "1. 관계대명사의 역할: 두 문장을 ({연결#ㅇㄱ}) + 뒷 문장에서 사라진 명사를 ({대신#ㄷㅅ})함."
-      },
-      {
-       "id": "l6-what-s1-2",
-       "text": "2. 관계대명사절의 역할: 앞에 나오는 명사인 ({선행사#ㅅㅎㅅ})를 꾸며줌."
-      },
-      {
-       "id": "l6-what-s1-3",
-       "text": "3. {형용사#ㅎㅇㅅ}절로 ~{하는;한;는#ㅎㄴ}으로 해석함."
-      },
-      {
-       "id": "l6-what-s1-4",
-       "text": "I know a woman. + The woman is a teacher. ⇒ I know a woman {who;that} is a teacher."
-      },
-      {
-       "id": "l6-what-s1-5",
-       "text": "I’m reading the book. + Mom bought the book. ⇒ I’m reading the book {which;that} Mom bought."
-      }
-     ]
-    },
-    {
-     "title": "관계대명사 what — 선행사를 포함하는 관계대명사",
-     "lines": [
-      {
-       "id": "l6-what-s2-1",
-       "text": "1. 관계대명사 what = {the} {thing;things;thing(s)} {that#t___} / {which#w____}으로 바꿔 쓸 수 있음."
-      },
-      {
-       "id": "l6-what-s2-2",
-       "text": "관계대명사 what은 그 자체에 {선행사#ㅅㅎㅅ}를 포함한다."
-      },
-      {
-       "id": "l6-what-s2-3",
-       "text": "2. 관계대명사 what은 ‘{~하는 것;하는 것;~한 것;한 것#~ㅎㄴ ㄱ}’이라고 해석함."
-      },
-      {
-       "id": "l6-what-s2-4",
-       "text": "I want to have the thing. + You have it. → I want to have {the thing} {which;that} you have. = I want to have {what} you have."
-      },
-      {
-       "id": "l6-what-s2-5",
-       "text": "3. 관계대명사 what절은 {명사#ㅁㅅ}절로, 문장에서 주어·목적어·보어 역할을 한다."
-      },
-      {
-       "id": "l6-what-s2-6",
-       "text": "{What we need now#우리에게 지금 필요한 것} is a good long holiday. → 역할: {!주어*|목적어|보어}"
-      },
-      {
-       "id": "l6-what-s2-7",
-       "text": "I don’t believe {what he said#그가 말한 것}. → 역할: {!주어|목적어*|보어}"
-      },
-      {
-       "id": "l6-what-s2-8",
-       "text": "This is {what James wanted#제임스가 원했던 것}. → 역할: {!주어|목적어|보어*}"
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "What I need tonight is just your voice",
    "ko": "오늘 밤 내게 필요한 건 그저 너의 목소리야"
-  }
+  },
+  "concept": {
+   "hook": "‘~하는 것’을 what 한 단어로 말해요. (what = the thing that)",
+   "formula": [
+    [
+     "what",
+     "key"
+    ],
+    [
+     "주어",
+     "subj"
+    ],
+    [
+     "동사",
+     "verb"
+    ],
+    [
+     "→ ~하는 것",
+     "rest"
+    ]
+   ],
+   "uses": [
+    [
+     "📦",
+     "선행사를 품은 말",
+     "what = the thing(s) that / which"
+    ],
+    [
+     "🧱",
+     "명사 자리",
+     "주어 · 목적어 · 보어 자리에 와요"
+    ],
+    [
+     "🕳️",
+     "빈자리",
+     "what 뒤 문장은 주어나 목적어가 비어 있어요"
+    ]
+   ],
+   "compare": {
+    "title": "선행사가 있을까?",
+    "items": [
+     {
+      "label": "that / which (선행사 있음)",
+      "text": "앞 명사를 꾸며요",
+      "ex": "This is the song that I love."
+     },
+     {
+      "label": "what (선행사 없음)",
+      "text": "‘~하는 것’ 자체가 명사",
+      "ex": "This is what I love."
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "What I need tonight is just your voice.",
+     "ko": "오늘 밤 내게 필요한 건 너의 목소리뿐이야.",
+     "hl": [
+      "What"
+     ]
+    },
+    {
+     "en": "I don’t believe what he said.",
+     "ko": "나는 그가 한 말을 믿지 않아.",
+     "hl": [
+      "what"
+     ]
+    },
+    {
+     "en": "You are what I have been looking for.",
+     "ko": "너는 내가 찾아 온 바로 그거야.",
+     "hl": [
+      "what"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "This is the thing what I want.",
+     "right": "This is what I want.",
+     "why": "what 앞에는 선행사를 두지 않아요"
+    },
+    {
+     "wrong": "What they are doing it seems wrong.",
+     "right": "What they are doing seems wrong.",
+     "why": "what절 안의 빈자리를 it으로 다시 채우지 않아요"
+    }
+   ],
+   "song": "‘내가 원하는 건 ~야, 내게 필요한 건 ~야’로 줄을 시작해 보세요."
+  },
+  "sheetSource": "3학년 6과 학습지 NO.7 · Grammar (2) 관계대명사 what"
  },
  {
   "id": "l7-as",
@@ -5073,41 +5461,56 @@
     "id": "l7-as-q6"
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 단어와 as ~ as를 사용해 빈칸을 채우세요.\nThe wrestler weighs 90 kg. The baseball player also weighs 90 kg.\n→ The wrestler is ______. (heavy)",
-    "answers": [
-     "as heavy as the baseball player"
-    ],
+    "type": "choice",
+    "prompt": "괄호 안의 단어와 as ~ as로 빈칸을 채울 때 알맞은 것은?\nThe wrestler weighs 90 kg. The baseball player also weighs 90 kg.\n→ The wrestler is ______. (heavy)",
     "explanation": "be동사 뒤이므로 형용사 heavy를 써요.",
-    "id": "l7-as-q7"
+    "id": "l7-as-q7",
+    "options": [
+     "as heavy as the baseball player",
+     "as heavier as the baseball player",
+     "so heavy that the baseball player",
+     "heavy as the baseball player as"
+    ],
+    "answer": 0
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 단어와 as ~ as를 사용해 빈칸을 채우세요.\nMt. Seorak is 1,708 meters high. Mt. Baekdu is 2,744 meters high.\n→ Mt. Seorak is ______. (high)",
-    "answers": [
-     "not as high as Mt. Baekdu",
-     "not so high as Mt. Baekdu"
-    ],
+    "type": "choice",
+    "prompt": "괄호 안의 단어와 as ~ as로 빈칸을 채울 때 알맞은 것은?\nMt. Seorak is 1,708 meters high. Mt. Baekdu is 2,744 meters high.\n→ Mt. Seorak is ______. (high)",
     "explanation": "설악산이 더 낮으므로 not as[so] ~ as를 써요.",
-    "id": "l7-as-q8"
+    "id": "l7-as-q8",
+    "options": [
+     "as high as Mt. Baekdu",
+     "not as higher as Mt. Baekdu",
+     "as not high as Mt. Baekdu",
+     "not as high as Mt. Baekdu"
+    ],
+    "answer": 3
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 단어와 as ~ as를 사용해 빈칸을 채우세요.\nMichael runs 100 meters in 14 seconds. Jisu also runs 100 meters in 14 seconds.\n→ Michael runs ______. (fast)",
-    "answers": [
-     "as fast as Jisu"
-    ],
+    "type": "choice",
+    "prompt": "괄호 안의 단어와 as ~ as로 빈칸을 채울 때 알맞은 것은?\nMichael runs 100 meters in 14 seconds. Jisu also runs 100 meters in 14 seconds.\n→ Michael runs ______. (fast)",
     "explanation": "fast는 형용사·부사 모양이 같아요. 일반동사 runs를 꾸미는 부사예요.",
-    "id": "l7-as-q9"
+    "id": "l7-as-q9",
+    "options": [
+     "as faster as Jisu",
+     "as fastly as Jisu",
+     "as fast as Jisu",
+     "fast as as Jisu"
+    ],
+    "answer": 2
    },
    {
-    "type": "short",
-    "prompt": "우리말에 맞게 배열해 빈칸을 채우세요.\n그녀는 시간이 지남에 따라 초조해졌다. (time, as, by, went)\n→ She became nervous ______.",
-    "answers": [
-     "as time went by"
-    ],
+    "type": "choice",
+    "prompt": "우리말에 맞게 바르게 배열한 것은?\n그녀는 시간이 지남에 따라 초조해졌다. (time, as, by, went)\n→ She became nervous ______.",
     "explanation": "‘~함에 따라’의 접속사 as + 주어 + 동사",
-    "id": "l7-as-q10"
+    "id": "l7-as-q10",
+    "options": [
+     "as went time by",
+     "as time went by",
+     "time as went by",
+     "by time as went"
+    ],
+    "answer": 1
    }
   ],
   "keywords": [
@@ -5200,90 +5603,105 @@
     ]
    }
   ],
-  "sheet": {
-   "source": "3학년 7과 학습지 NO.5 · Grammar (1) as의 다양한 쓰임",
-   "sections": [
-    {
-     "title": "1. 접속사 as",
-     "lines": [
-      {
-       "id": "l7-as-s1-1",
-       "text": "접속사 as + {주어#ㅈㅇ} + {동사#ㄷㅅ}"
-      },
-      {
-       "id": "l7-as-s1-2",
-       "text": "~{할 때#ㅎ ㄸ}: As I was reading a book, the phone rang. (내가 책을 읽고 있었을 {때}, 전화벨이 울렸다.)"
-      },
-      {
-       "id": "l7-as-s1-3",
-       "text": "~{때문에#ㄸㅁㅇ}: As it snowed a lot, the class was cancelled. (눈이 많이 왔기 {때문에}, 그 수업은 취소되었다.)"
-      },
-      {
-       "id": "l7-as-s1-4",
-       "text": "~{함에 따라;할수록#ㅎㅇ ㄸㄹ}: As he grows older, he gets wiser. (그는 나이가 들어감에 {따라}, 더 현명해진다.)"
-      },
-      {
-       "id": "l7-as-s1-5",
-       "text": "~{대로#ㄷㄹ}, 처럼: Do as I told you. (내가 말한 {대로} 해라.)"
-      },
-      {
-       "id": "l7-as-s1-6",
-       "text": "~{듯이#ㄷㅇ}: As you know, I’m not a good cook. (너도 알{듯이;다시피}, 나는 요리를 잘 못해.)"
-      }
-     ]
-    },
-    {
-     "title": "2. 전치사 as",
-     "lines": [
-      {
-       "id": "l7-as-s2-1",
-       "text": "전치사 as + {명사#ㅁㅅ}"
-      },
-      {
-       "id": "l7-as-s2-2",
-       "text": "~{처럼#ㅊㄹ}: She was dressed as a princess. (그녀는 공주{처럼} 옷을 입었다.)"
-      },
-      {
-       "id": "l7-as-s2-3",
-       "text": "~{로서#ㄹㅅ}: He works as a coach. (그는 코치{로;로서} 일한다.)"
-      }
-     ]
-    },
-    {
-     "title": "3. as ~ as 원급비교",
-     "lines": [
-      {
-       "id": "l7-as-s3-1",
-       "text": "쓰임: 두 개의 {비교 대상;비교대상#ㅂㄱ ㄷㅅ}이 어떤 기준에서 {동등함;동등#ㄷㄷㅎ}을 나타낸다."
-      },
-      {
-       "id": "l7-as-s3-2",
-       "text": "형태: as + {형용사#ㅎㅇㅅ} / {부사#ㅂㅅ} + as + 비교대상"
-      },
-      {
-       "id": "l7-as-s3-3",
-       "text": "I am as {!diligent*|diligently} as my sister. (나는 누나만큼 성실하다.)"
-      },
-      {
-       "id": "l7-as-s3-4",
-       "text": "Ben goes to bed as early ({!형용사|부사*}) as Kelly. (Ben은 Kelly만큼 일찍 잠자리에 든다.)"
-      },
-      {
-       "id": "l7-as-s3-5",
-       "text": "My sister can run as {!quick|quickly*} as my father."
-      },
-      {
-       "id": "l7-as-s3-6",
-       "text": "원급 비교의 부정: not + as[so] + 형용사/부사 + as — Kate is not as tall as Colin. (= Colin is {taller} than Kate.)"
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "As the night grows deeper, I miss you more",
    "ko": "밤이 깊어 갈수록 나는 네가 더 그리워"
-  }
+  },
+  "concept": {
+   "hook": "as 하나로 ‘~할 때 · ~때문에 · ~할수록 · ~처럼 · ~만큼’을 말해요.",
+   "formula": [
+    [
+     "as",
+     "key"
+    ],
+    [
+     "형용사 / 부사 원급",
+     "obj"
+    ],
+    [
+     "as",
+     "key"
+    ],
+    [
+     "비교 대상",
+     "base"
+    ]
+   ],
+   "uses": [
+    [
+     "⏰",
+     "접속사 as + 주어 + 동사",
+     "~할 때 · ~때문에 · ~할수록 · ~대로"
+    ],
+    [
+     "🎭",
+     "전치사 as + 명사",
+     "~로서 · ~처럼"
+    ],
+    [
+     "⚖️",
+     "as ~ as",
+     "~만큼 …한(하게)"
+    ],
+    [
+     "🚫",
+     "not as ~ as",
+     "~만큼 …하지 않은"
+    ]
+   ],
+   "compare": {
+    "title": "같다 vs 같지 않다",
+    "items": [
+     {
+      "label": "as ~ as",
+      "text": "두 대상이 같은 정도",
+      "ex": "I am as tall as my brother."
+     },
+     {
+      "label": "not as ~ as",
+      "text": "앞 대상이 덜한 정도",
+      "ex": "Kate is not as tall as Colin."
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "As the night grows deeper, I miss you more.",
+     "ko": "밤이 깊어 갈수록 네가 더 그리워.",
+     "hl": [
+      "As"
+     ]
+    },
+    {
+     "en": "Your heart is as warm as the sun.",
+     "ko": "너의 마음은 햇살만큼 따뜻해.",
+     "hl": [
+      "as warm as"
+     ]
+    },
+    {
+     "en": "She works as a nurse.",
+     "ko": "그녀는 간호사로 일해.",
+     "hl": [
+      "as"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "He is as taller as me.",
+     "right": "He is as tall as me.",
+     "why": "as ~ as 사이에는 원급"
+    },
+    {
+     "wrong": "She runs as quick as him.",
+     "right": "She runs as quickly as him.",
+     "why": "동사를 꾸미는 자리에는 부사"
+    }
+   ],
+   "song": "‘~할수록, ~처럼, ~만큼’으로 감정의 변화나 크기를 비교할 때."
+  },
+  "sheetSource": "3학년 7과 학습지 NO.5 · Grammar (1) as의 다양한 쓰임"
  },
  {
   "id": "l7-participle",
@@ -5593,40 +6011,56 @@
     "id": "l7-participle-q6"
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 단어를 알맞은 형태로 바꾸세요.\nWe were ______ at the news. (surprise)",
-    "answers": [
+    "type": "choice",
+    "prompt": "괄호 안의 단어를 알맞은 형태로 바꾼 것은?\nWe were ______ at the news. (surprise)",
+    "explanation": "우리가 놀라움을 느낀 것이므로 과거분사",
+    "id": "l7-participle-q7",
+    "options": [
+     "surprising",
+     "surprise",
+     "to surprise",
      "surprised"
     ],
-    "explanation": "우리가 놀라움을 느낀 것이므로 과거분사",
-    "id": "l7-participle-q7"
+    "answer": 3
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 단어를 알맞은 형태로 바꾸세요.\nThe chocolate ______ in Belgium is delicious. (make)",
-    "answers": [
-     "made"
-    ],
+    "type": "choice",
+    "prompt": "괄호 안의 단어를 알맞은 형태로 바꾼 것은?\nThe chocolate ______ in Belgium is delicious. (make)",
     "explanation": "벨기에에서 만들어진 초콜릿 — 수동이므로 불규칙 과거분사 made",
-    "id": "l7-participle-q8"
+    "id": "l7-participle-q8",
+    "options": [
+     "made",
+     "making",
+     "makes",
+     "to make"
+    ],
+    "answer": 0
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 단어를 알맞은 형태로 바꾸세요.\nI was shocked because the news was so ______. (shock)",
-    "answers": [
+    "type": "choice",
+    "prompt": "괄호 안의 단어를 알맞은 형태로 바꾼 것은?\nI was shocked because the news was so ______. (shock)",
+    "explanation": "뉴스가 충격을 주는 것이므로 현재분사",
+    "id": "l7-participle-q9",
+    "options": [
+     "shocked",
+     "shock",
+     "to shock",
      "shocking"
     ],
-    "explanation": "뉴스가 충격을 주는 것이므로 현재분사",
-    "id": "l7-participle-q9"
+    "answer": 3
    },
    {
-    "type": "short",
-    "prompt": "괄호 안의 단어를 알맞은 형태로 바꾸세요.\nMy father had his car ______. (wash)",
-    "answers": [
-     "washed"
-    ],
+    "type": "choice",
+    "prompt": "괄호 안의 단어를 알맞은 형태로 바꾼 것은?\nMy father had his car ______. (wash)",
     "explanation": "차가 세차되는(당하는) 것이므로 과거분사",
-    "id": "l7-participle-q10"
+    "id": "l7-participle-q10",
+    "options": [
+     "washing",
+     "wash",
+     "washed",
+     "to wash"
+    ],
+    "answer": 2
    }
   ],
   "keywords": [
@@ -5728,102 +6162,96 @@
     ]
    }
   ],
-  "sheet": {
-   "source": "3학년 7과 학습지 NO.7 · Grammar (2) 분사",
-   "sections": [
-    {
-     "title": "1. 분사란?",
-     "lines": [
-      {
-       "id": "l7-participle-s1-1",
-       "text": "동사가 {형용사#ㅎㅇㅅ}로 변신한 것 → 더 이상 “~하다”라고 해석하지 않는다."
-      },
-      {
-       "id": "l7-participle-s1-2",
-       "text": "형태 — 현재분사: 동사 + {ing;-ing#____} / 과거분사: 동사 + {ed;-ed#__} (불규칙형도 있어요)"
-      },
-      {
-       "id": "l7-participle-s1-3",
-       "text": "쓰임 — 현재분사: {진행#ㅈㅎ}, {능동#ㄴㄷ} / 과거분사: {완료#ㅇㄹ}, {수동#ㅅㄷ}"
-      },
-      {
-       "id": "l7-participle-s1-4",
-       "text": "해석 — 현재분사: ~하는, ~{하고 있는#ㅎㄱ ㅇㄴ} / 과거분사: ~해진, ~{된#ㄷ}"
-      },
-      {
-       "id": "l7-participle-s1-5",
-       "text": "a sleeping baby : ({자고 있는;자는}) 아기 / a baby sleeping on the bed : ({침대에서 자고 있는;침대 위에서 자고 있는;침대에서 자는}) 아기"
-      },
-      {
-       "id": "l7-participle-s1-6",
-       "text": "a broken glass : ({깨진}) 유리 / a glass broken by 민수 : ({민수에 의해 깨진;민수가 깬;민수에 의해 깨어진}) 유리"
-      },
-      {
-       "id": "l7-participle-s1-7",
-       "text": "☞ a boy {!writing*|written} in English / a book {!writing|written*} in English"
-      },
-      {
-       "id": "l7-participle-s1-8",
-       "text": "☞ There is a girl {!baking*|baked} a cake. / There is a cake {!baking|baked*} by a girl."
-      }
-     ]
-    },
-    {
-     "title": "2. 감정을 나타내는 현재분사 vs 과거분사",
-     "lines": [
-      {
-       "id": "l7-participle-s2-1",
-       "text": "shock(충격을 주다) → shock{ing#___}(충격을 주는) / shock{ed#__}(충격을 받은)"
-      },
-      {
-       "id": "l7-participle-s2-2",
-       "text": "surprise(놀라게 하다) → surpris{ing#___}(놀라게 하는) / surpris{ed#__}(놀라게 된)"
-      },
-      {
-       "id": "l7-participle-s2-3",
-       "text": "excite(신나게 하다) → excit{ing#___}(신나게 하는) / excit{ed#__}(신나게 된)"
-      },
-      {
-       "id": "l7-participle-s2-4",
-       "text": "please(기쁘게 하다) → pleas{ing#___}(기쁘게 하는) / pleas{ed#__}(기쁘게 된)"
-      },
-      {
-       "id": "l7-participle-s2-5",
-       "text": "☞ I’m {!exciting|excited*} because this party is so {!exciting*|excited}."
-      }
-     ]
-    },
-    {
-     "title": "3. 현재분사 vs 동명사",
-     "lines": [
-      {
-       "id": "l7-participle-s3-1",
-       "text": "형태: 둘 다 동사 + {ing;-ing#____}"
-      },
-      {
-       "id": "l7-participle-s3-2",
-       "text": "쓰임 — 현재분사: 동사 → {형용사#ㅎㅇㅅ}로 변신 / 동명사: 동사 → {명사#ㅁㅅ}로 변신"
-      },
-      {
-       "id": "l7-participle-s3-3",
-       "text": "해석 — 현재분사: ~{하고 있는#ㅎㄱ ㅇㄴ} / 동명사: ~{하는 것#ㅎㄴ ㄱ}"
-      },
-      {
-       "id": "l7-participle-s3-4",
-       "text": "The girl listening to music is my sister. → {!현재분사*|동명사}"
-      },
-      {
-       "id": "l7-participle-s3-5",
-       "text": "I like listening to music. → {!현재분사|동명사*}"
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "I keep the letter written by your hand",
    "ko": "네 손으로 쓴 편지를 나는 간직해"
-  }
+  },
+  "concept": {
+   "hook": "동사를 -ing / p.p.로 바꿔 형용사처럼 명사를 꾸며요.",
+   "formula": [
+    [
+     "명사",
+     "obj"
+    ],
+    [
+     "동사-ing / p.p.",
+     "key"
+    ],
+    [
+     "(+ 꾸미는 말)",
+     "rest"
+    ]
+   ],
+   "uses": [
+    [
+     "🏃",
+     "현재분사 -ing",
+     "스스로 ~하는 (능동·진행)"
+    ],
+    [
+     "📦",
+     "과거분사 p.p.",
+     "~된, ~해진 (수동·완료)"
+    ],
+    [
+     "😮",
+     "감정 분사",
+     "exciting 신나게 하는 / excited 신이 난"
+    ]
+   ],
+   "compare": {
+    "title": "스스로 할까, 당할까?",
+    "items": [
+     {
+      "label": "능동 → -ing",
+      "text": "소녀가 케이크를 굽는다",
+      "ex": "a girl baking a cake"
+     },
+     {
+      "label": "수동 → p.p.",
+      "text": "케이크가 구워진다",
+      "ex": "a cake baked by a girl"
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "I keep the letter written by your hand.",
+     "ko": "네 손으로 쓴 편지를 간직해.",
+     "hl": [
+      "written"
+     ]
+    },
+    {
+     "en": "Look at the falling stars.",
+     "ko": "떨어지는 별들을 봐.",
+     "hl": [
+      "falling"
+     ]
+    },
+    {
+     "en": "I was so excited at the news.",
+     "ko": "그 소식에 정말 신이 났어.",
+     "hl": [
+      "excited"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "a broke glass",
+     "right": "a broken glass",
+     "why": "불규칙 과거분사 확인"
+    },
+    {
+     "wrong": "The movie was bored.",
+     "right": "The movie was boring.",
+     "why": "감정을 일으키는 쪽은 -ing"
+    }
+   ],
+   "song": "장면을 그림처럼 꾸밀 때 — ‘빛나는 밤, 남겨진 편지’."
+  },
+  "sheetSource": "3학년 7과 학습지 NO.7 · Grammar (2) 분사"
  },
  {
   "id": "l7-participle-clause",
@@ -5975,41 +6403,56 @@
   },
   "quiz": [
    {
-    "type": "short",
-    "prompt": "두 문장의 뜻이 같도록 빈칸을 채우세요.\nWhen he came back home, he called me.\n= ______ back home, he called me.",
-    "answers": [
-     "Coming"
-    ],
+    "type": "choice",
+    "prompt": "두 문장의 뜻이 같도록 빈칸에 알맞은 것은?\nWhen he came back home, he called me.\n= ______ back home, he called me.",
     "explanation": "접속사·주어를 생략하고 came → Coming",
-    "id": "l7-participle-clause-q1"
+    "id": "l7-participle-clause-q1",
+    "options": [
+     "Came",
+     "To come",
+     "Coming",
+     "He coming"
+    ],
+    "answer": 2
    },
    {
-    "type": "short",
-    "prompt": "두 문장의 뜻이 같도록 빈칸을 채우세요.\nIf he follows my advice, he will not fail again.\n= ______ my advice, he will not fail again.",
-    "answers": [
-     "Following"
-    ],
+    "type": "choice",
+    "prompt": "두 문장의 뜻이 같도록 빈칸에 알맞은 것은?\nIf he follows my advice, he will not fail again.\n= ______ my advice, he will not fail again.",
     "explanation": "조건의 분사구문 Following",
-    "id": "l7-participle-clause-q2"
+    "id": "l7-participle-clause-q2",
+    "options": [
+     "Followed",
+     "He following",
+     "Following",
+     "To following"
+    ],
+    "answer": 2
    },
    {
-    "type": "short",
-    "prompt": "두 문장의 뜻이 같도록 빈칸을 채우세요.\nBecause she didn’t finish her work, she didn’t go out.\n= ______ her work, she didn’t go out.",
-    "answers": [
-     "Not finishing"
-    ],
+    "type": "choice",
+    "prompt": "두 문장의 뜻이 같도록 빈칸에 알맞은 것은?\nBecause she didn’t finish her work, she didn’t go out.\n= ______ her work, she didn’t go out.",
     "explanation": "부정은 분사 앞에 Not",
-    "id": "l7-participle-clause-q3"
+    "id": "l7-participle-clause-q3",
+    "options": [
+     "Finishing not",
+     "Didn’t finishing",
+     "Not finishing",
+     "Not finished"
+    ],
+    "answer": 2
    },
    {
-    "type": "short",
-    "prompt": "두 문장의 뜻이 같도록 빈칸을 채우세요.\nAfter she took some pictures, she moved to another place.\n→ ______, she moved to another place.",
-    "answers": [
-     "Taking some pictures",
-     "After taking some pictures"
-    ],
+    "type": "choice",
+    "prompt": "두 문장의 뜻이 같도록 빈칸에 알맞은 것은?\nAfter she took some pictures, she moved to another place.\n→ ______, she moved to another place.",
     "explanation": "took → Taking",
-    "id": "l7-participle-clause-q4"
+    "id": "l7-participle-clause-q4",
+    "options": [
+     "Took some pictures",
+     "She taking some pictures",
+     "To took some pictures",
+     "Taking some pictures"
+    ],
+    "answer": 3
    },
    {
     "type": "choice",
@@ -6177,86 +6620,100 @@
     "examples": []
    }
   ],
-  "sheet": {
-   "source": "3학년 7과 학습지 NO.9 · Grammar (2) 분사구문",
-   "sections": [
-    {
-     "title": "1. 분사구문이란?",
-     "lines": [
-      {
-       "id": "l7-participle-clause-s1-1",
-       "text": "형태: {접속사#ㅈㅅㅅ} + {주어#ㅈㅇ} + {동사#ㄷㅅ} 형태의 부사절 → 동사+ing 형태의 {현재분사#ㅎㅈㅂㅅ} 형태로 줄여 씀"
-      },
-      {
-       "id": "l7-participle-clause-s1-2",
-       "text": "이유: 문장을 {간결#ㄱㄱ}하게 하기 위함"
-      },
-      {
-       "id": "l7-participle-clause-s1-3",
-       "text": "As she drank coffee, she read a novel. = {Drinking} coffee, she read a novel."
-      }
-     ]
-    },
-    {
-     "title": "2. 분사구문 만들기",
-     "lines": [
-      {
-       "id": "l7-participle-clause-s2-1",
-       "text": "1. {접속사#ㅈㅅㅅ}를 생략한다."
-      },
-      {
-       "id": "l7-participle-clause-s2-2",
-       "text": "2. 접속사가 쓰인 절의 {주어#ㅈㅇ}를 생략한다. (단, 주절의 주어와 같을 때)"
-      },
-      {
-       "id": "l7-participle-clause-s2-3",
-       "text": "3. 접속사가 쓰인 절의 {동사#ㄷㅅ}를 「동사원형 + {ing;-ing#___}」로 바꾼다."
-      },
-      {
-       "id": "l7-participle-clause-s2-4",
-       "text": "As she got on the bus, she said hello to me. → {Getting} on the bus, she said hello to me."
-      },
-      {
-       "id": "l7-participle-clause-s2-5",
-       "text": "[부정문] 분사구문의 부정은 분사 {!앞*|뒤}에 not을 쓴다. — As I didn’t have enough time, I skipped lunch. = {Not} {having} enough time, I skipped lunch."
-      },
-      {
-       "id": "l7-participle-clause-s2-6",
-       "text": "[생략] 분사구문에서 {Being;being#B____}은 생략할 수 있다. — As he was too tired, he went to bed early. = ({Being}) too tired, he went to bed early."
-      }
-     ]
-    },
-    {
-     "title": "3. 분사구문의 여러 의미",
-     "lines": [
-      {
-       "id": "l7-participle-clause-s3-1",
-       "text": "{시간#ㅅㄱ}(~할 때, ~한 후에: when, as, after) — {Leaving#L______} your house, you should lock the door."
-      },
-      {
-       "id": "l7-participle-clause-s3-2",
-       "text": "{동시동작#ㄷㅅㄷㅈ}(~하면서: while, as) — I ate popcorn, {watching#w_______} the movie."
-      },
-      {
-       "id": "l7-participle-clause-s3-3",
-       "text": "{이유#ㅇㅇ}(~해서, ~ 때문에: because, as, since) — ({Being#B____}) too late, I took a taxi."
-      },
-      {
-       "id": "l7-participle-clause-s3-4",
-       "text": "{조건#ㅈㄱ}(~하면, ~하지 않으면: if, unless) — {Turning#T______} left, you’ll see the library."
-      },
-      {
-       "id": "l7-participle-clause-s3-5",
-       "text": "{양보#ㅇㅂ}(비록 ~지만: though, although) — ({Being#B____}) old, my grandmother goes jogging every day."
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "Walking home together, we talked about our dreams",
    "ko": "함께 집으로 걸어가며, 우리는 꿈에 대해 이야기했지"
-  }
+  },
+  "concept": {
+   "hook": "접속사와 같은 주어를 빼고, 동사-ing로 시작해 문장을 짧게 만들어요.",
+   "formula": [
+    [
+     "동사-ing ~",
+     "key"
+    ],
+    [
+     ",",
+     "base"
+    ],
+    [
+     "주어",
+     "subj"
+    ],
+    [
+     "동사",
+     "verb"
+    ]
+   ],
+   "uses": [
+    [
+     "1️⃣",
+     "접속사 빼기",
+     "While / Because / When …"
+    ],
+    [
+     "2️⃣",
+     "같은 주어 빼기",
+     "주절의 주어와 같을 때만"
+    ],
+    [
+     "3️⃣",
+     "동사 → 동사-ing",
+     "부정은 Not + -ing"
+    ]
+   ],
+   "compare": {
+    "title": "길게 vs 짧게",
+    "items": [
+     {
+      "label": "부사절",
+      "text": "접속사 + 주어 + 동사",
+      "ex": "While I walked home, I sang a song."
+     },
+     {
+      "label": "분사구문",
+      "text": "동사-ing로 시작",
+      "ex": "Walking home, I sang a song."
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "Walking home together, we talked about our dreams.",
+     "ko": "함께 집으로 걸으며 우리는 꿈 이야기를 했어.",
+     "hl": [
+      "Walking"
+     ]
+    },
+    {
+     "en": "Hearing your voice, I felt better.",
+     "ko": "네 목소리를 듣고 나는 기분이 나아졌어.",
+     "hl": [
+      "Hearing"
+     ]
+    },
+    {
+     "en": "Not having enough time, I skipped lunch.",
+     "ko": "시간이 부족해서 나는 점심을 걸렀어.",
+     "hl": [
+      "Not having"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "Didn’t finish my work, I stayed home.",
+     "right": "Not finishing my work, I stayed home.",
+     "why": "부정은 Not + -ing"
+    },
+    {
+     "wrong": "Walking home, the rain started.",
+     "right": "Walking home, I got caught in the rain.",
+     "why": "-ing의 주인은 뒤 문장의 주어"
+    }
+   ],
+   "song": "‘~하면서, ~하고 나서’ 두 장면을 한 줄로 이어 줄 때."
+  },
+  "sheetSource": "3학년 7과 학습지 NO.9 · Grammar (2) 분사구문"
  },
  {
   "id": "l8-for-of",
@@ -6471,40 +6928,56 @@
     "id": "l8-for-of-q6"
    },
    {
-    "type": "short",
-    "prompt": "주어진 단어로 빈칸을 채우세요.\n당신이 아침을 거르는 것은 현명하지 않다.\nIt is not ______. (wise, skip breakfast, to)",
-    "answers": [
+    "type": "choice",
+    "prompt": "주어진 단어로 빈칸을 바르게 채운 것은?\n당신이 아침을 거르는 것은 현명하지 않다.\nIt is not ______. (wise, skip breakfast, to)",
+    "explanation": "wise는 성격 형용사 → of you",
+    "id": "l8-for-of-q7",
+    "options": [
+     "wise for you to skip breakfast",
+     "wise of your to skip breakfast",
+     "wise of you skip breakfast",
      "wise of you to skip breakfast"
     ],
-    "explanation": "wise는 성격 형용사 → of you",
-    "id": "l8-for-of-q7"
+    "answer": 3
    },
    {
-    "type": "short",
-    "prompt": "주어진 단어로 빈칸을 채우세요.\n우리에게 영어를 가르쳐 주다니 그녀는 친절했다.\nIt was ______. (kind, teach, of)",
-    "answers": [
-     "kind of her to teach us English"
-    ],
+    "type": "choice",
+    "prompt": "주어진 단어로 빈칸을 바르게 채운 것은?\n우리에게 영어를 가르쳐 주다니 그녀는 친절했다.\nIt was ______. (kind, teach, of)",
     "explanation": "kind of her + to teach us English",
-    "id": "l8-for-of-q8"
+    "id": "l8-for-of-q8",
+    "options": [
+     "kind for her to teach us English",
+     "kind of her to teach us English",
+     "kind of she to teach us English",
+     "kind of her teach us English"
+    ],
+    "answer": 1
    },
    {
-    "type": "short",
-    "prompt": "주어진 단어로 빈칸을 채우세요.\n나는 사람들 앞에서 말하는 것이 어렵다.\nIt is ______. (difficult, speak in front of people, to)",
-    "answers": [
+    "type": "choice",
+    "prompt": "주어진 단어로 빈칸을 바르게 채운 것은?\n나는 사람들 앞에서 말하는 것이 어렵다.\nIt is ______. (difficult, speak in front of people, to)",
+    "explanation": "difficult → for me",
+    "id": "l8-for-of-q9",
+    "options": [
+     "difficult of me to speak in front of people",
+     "difficult for I to speak in front of people",
+     "difficult for me speak in front of people",
      "difficult for me to speak in front of people"
     ],
-    "explanation": "difficult → for me",
-    "id": "l8-for-of-q9"
+    "answer": 3
    },
    {
-    "type": "short",
-    "prompt": "주어진 단어로 빈칸을 채우세요.\n당신이 여기에서 길을 건너는 것은 위험하다.\nIt is ______. (dangerous, cross the street, to)",
-    "answers": [
-     "dangerous for you to cross the street here"
-    ],
+    "type": "choice",
+    "prompt": "주어진 단어로 빈칸을 바르게 채운 것은?\n당신이 여기에서 길을 건너는 것은 위험하다.\nIt is ______. (dangerous, cross the street, to)",
     "explanation": "dangerous → for you, 마지막에 here",
-    "id": "l8-for-of-q10"
+    "id": "l8-for-of-q10",
+    "options": [
+     "dangerous for you to cross the street here",
+     "dangerous for your to cross the street here",
+     "dangerous for you cross the street here",
+     "dangerous you for to cross the street here"
+    ],
+    "answer": 0
    }
   ],
   "keywords": [
@@ -6574,81 +7047,104 @@
     ]
    }
   ],
-  "sheet": {
-   "source": "3학년 8과 학습지 NO.5 · Grammar (1) to부정사의 의미상 주어",
-   "sections": [
-    {
-     "title": "1. to부정사 (가주어, 진주어)",
-     "lines": [
-      {
-       "id": "l8-for-of-s1-1",
-       "text": "의미: to부정사가 {주어#ㅈㅇ}로 쓰이면 ‘~{하는 것은;하는 것이#ㅎㄴ ㄱㅇ}’으로 해석된다."
-      },
-      {
-       "id": "l8-for-of-s1-2",
-       "text": "-형태: It ~ ({to부정사#to____})"
-      },
-      {
-       "id": "l8-for-of-s1-3",
-       "text": "-목적: 진주어를 문장 ({뒤#ㄷ})로 보내고, 빈 자리에 가주어 ({It;it})을 쓴다. 가주어 it은 ‘그것’이라고 {!해석한다|해석하지 않는다*}."
-      },
-      {
-       "id": "l8-for-of-s1-4",
-       "text": "To cook ramen is easy. → It is easy to cook ramen. → ({라면 끓이는 것;라면을 끓이는 것})은 쉽다."
-      },
-      {
-       "id": "l8-for-of-s1-5",
-       "text": "To exercise every day is important. → It is important to exercise every day. → ({매일 운동하는 것;매일 운동을 하는 것})은 중요하다."
-      }
-     ]
-    },
-    {
-     "title": "2. 의미상의 주어",
-     "lines": [
-      {
-       "id": "l8-for-of-s2-1",
-       "text": "의미: [ ~가 ~하는 것은 ] … 다. ▶ to부정사의 {행동#ㅎㄷ}을 하는 주체"
-      },
-      {
-       "id": "l8-for-of-s2-2",
-       "text": "- to부정사의 행동을 하는 주체를 {의미상의 주어;의미상 주어#ㅇㅁㅅㅇ ㅈㅇ}라고 한다."
-      },
-      {
-       "id": "l8-for-of-s2-3",
-       "text": "- 대부분의 경우 ({for}) + 목적격을 쓴다."
-      },
-      {
-       "id": "l8-for-of-s2-4",
-       "text": "It is easy for Jim to do the project. → (쉽다 / ({Jim})이 / 그 과제를 하는 것은)"
-      },
-      {
-       "id": "l8-for-of-s2-5",
-       "text": "It is necessary for them to learn English. → (필요하다 / ({그들})이 / 영어를 배우는 것은)"
-      },
-      {
-       "id": "l8-for-of-s2-6",
-       "text": "PRACTICE — It is easy to cook ramen. → 하는 사람: {!일반적인 사람*|나|당신(너)|그들}"
-      },
-      {
-       "id": "l8-for-of-s2-7",
-       "text": "It is easy for me to cook ramen. → {!일반적인 사람|나*|당신(너)|그들}  /  It is easy for them to cook ramen. → {!일반적인 사람|나|당신(너)|그들*}"
-      },
-      {
-       "id": "l8-for-of-s2-8",
-       "text": "of + 목적격 — 사람의 {성격#ㅅㄱ}이나 {성향#ㅅㅎ}을 나타내는 형용사가 오면 ({of}) + 목적격을 쓴다."
-      },
-      {
-       "id": "l8-for-of-s2-9",
-       "text": "It was careless {of you#of + 목적격} to leave your phone in the taxi."
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "It was so kind of you to stay with me",
    "ko": "내 곁에 있어 주다니 넌 정말 다정했어"
-  }
+  },
+  "concept": {
+   "hook": "to부정사의 행동을 ‘누가’ 하는지 for / of + 목적격으로 알려 줘요.",
+   "formula": [
+    [
+     "It is",
+     "base"
+    ],
+    [
+     "형용사",
+     "obj"
+    ],
+    [
+     "for / of",
+     "key"
+    ],
+    [
+     "목적격",
+     "subj"
+    ],
+    [
+     "to + 동사원형",
+     "verb"
+    ]
+   ],
+   "uses": [
+    [
+     "🙋",
+     "for + 목적격",
+     "easy · hard · important · necessary …"
+    ],
+    [
+     "💝",
+     "of + 목적격",
+     "성격·태도 평가: kind · nice · wise · careless · rude"
+    ],
+    [
+     "🔤",
+     "목적격",
+     "for me · of you · for him · for them"
+    ]
+   ],
+   "compare": {
+    "title": "for일까, of일까?",
+    "items": [
+     {
+      "label": "for",
+      "text": "일이 쉬운지·어려운지",
+      "ex": "It is hard for me to say goodbye."
+     },
+     {
+      "label": "of",
+      "text": "그 사람이 어떤 사람인지",
+      "ex": "It was kind of you to help me."
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "It was so kind of you to stay with me.",
+     "ko": "내 곁에 있어 준 너는 정말 다정했어.",
+     "hl": [
+      "of you"
+     ]
+    },
+    {
+     "en": "It is hard for me to say goodbye.",
+     "ko": "작별 인사를 하는 건 나에게 어려워.",
+     "hl": [
+      "for me"
+     ]
+    },
+    {
+     "en": "It is important for us to dream.",
+     "ko": "우리가 꿈꾸는 것은 중요해.",
+     "hl": [
+      "for us"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "It is kind for you to help me.",
+     "right": "It is kind of you to help me.",
+     "why": "성격 형용사 kind에는 of"
+    },
+    {
+     "wrong": "It is easy for I to do it.",
+     "right": "It is easy for me to do it.",
+     "why": "전치사 뒤에는 목적격"
+    }
+   ],
+   "song": "‘네가 ~해 줘서 다정했어’를 It was kind of you to ~로 표현해 보세요."
+  },
+  "sheetSource": "3학년 8과 학습지 NO.5 · Grammar (1) to부정사의 의미상 주어"
  },
  {
   "id": "l8-subjunctive",
@@ -6888,40 +7384,56 @@
     "id": "l8-subjunctive-q6"
    },
    {
-    "type": "short",
-    "prompt": "빈칸에 알맞은 한 단어를 쓰세요.\n그가 나이가 충분히 들었다면 자동차를 운전할 수 있을 텐데.\nIf he ______ old enough, he could drive a car.",
-    "answers": [
-     "were"
-    ],
+    "type": "choice",
+    "prompt": "빈칸에 알맞은 말은?\n그가 나이가 충분히 들었다면 자동차를 운전할 수 있을 텐데.\nIf he ______ old enough, he could drive a car.",
     "explanation": "가정법 과거의 be동사는 주로 were",
-    "id": "l8-subjunctive-q7"
+    "id": "l8-subjunctive-q7",
+    "options": [
+     "were",
+     "is",
+     "will be",
+     "has been"
+    ],
+    "answer": 0
    },
    {
-    "type": "short",
-    "prompt": "빈칸에 알맞은 말을 쓰세요.\n오늘 날씨가 좋다면 우리가 같이 소풍을 갈 수 있을 텐데.\nIf it were sunny today, we ______ on a picnic together.",
-    "answers": [
+    "type": "choice",
+    "prompt": "빈칸에 알맞은 말은?\n오늘 날씨가 좋다면 우리가 같이 소풍을 갈 수 있을 텐데.\nIf it were sunny today, we ______ on a picnic together.",
+    "explanation": "조동사의 과거형 could + 동사원형 go",
+    "id": "l8-subjunctive-q8",
+    "options": [
+     "can go",
+     "will go",
+     "goes",
      "could go"
     ],
-    "explanation": "조동사의 과거형 could + 동사원형 go",
-    "id": "l8-subjunctive-q8"
+    "answer": 3
    },
    {
-    "type": "short",
-    "prompt": "빈칸에 알맞은 한 단어를 쓰세요.\n나에게 돈이 많다면 나는 전 세계를 여행할 텐데.\nIf I ______ a lot of money, I would travel all over the world.",
-    "answers": [
-     "had"
-    ],
+    "type": "choice",
+    "prompt": "빈칸에 알맞은 말은?\n나에게 돈이 많다면 나는 전 세계를 여행할 텐데.\nIf I ______ a lot of money, I would travel all over the world.",
     "explanation": "have의 과거형 had",
-    "id": "l8-subjunctive-q9"
+    "id": "l8-subjunctive-q9",
+    "options": [
+     "have",
+     "had",
+     "will have",
+     "having"
+    ],
+    "answer": 1
    },
    {
-    "type": "short",
-    "prompt": "밑줄 친 부분을 바르게 고쳐 쓰세요.\nIf I am in Peru, I would visit Machu Picchu.\n→ am을 무엇으로?",
-    "answers": [
-     "were"
-    ],
+    "type": "choice",
+    "prompt": "어법상 틀린 부분을 바르게 고친 것은?\nIf I am in Peru, I would visit Machu Picchu.\n→ am을 무엇으로?",
     "explanation": "주절이 would visit이므로 가정법 과거 — be동사는 were",
-    "id": "l8-subjunctive-q10"
+    "id": "l8-subjunctive-q10",
+    "options": [
+     "were",
+     "will be",
+     "have been",
+     "being"
+    ],
+    "answer": 0
    }
   ],
   "keywords": [
@@ -6989,80 +7501,114 @@
     ]
    }
   ],
-  "sheet": {
-   "source": "3학년 8과 학습지 NO.7 · Grammar (2) 가정법 과거",
-   "sections": [
-    {
-     "title": "1. 가정법 과거",
-     "lines": [
-      {
-       "id": "l8-subjunctive-s1-1",
-       "text": "쓰임: 현재의 사실과 {반대#ㅂㄷ}되는 {상황#ㅅㅎ}을 가정하거나 현재에 {!일어날 것 같은|일어나지 않을 것 같은*} 일을 소망할 때"
-      },
-      {
-       "id": "l8-subjunctive-s1-2",
-       "text": "해석: ‘~라면 … 할 {텐데#ㅌㄷ}’"
-      },
-      {
-       "id": "l8-subjunctive-s1-3",
-       "text": "If you were here, you could see my beautiful dress. → (네가 {여기 있다면;여기에 있다면} 내 예쁜 드레스를 볼 수 있을 텐데.)"
-      },
-      {
-       "id": "l8-subjunctive-s1-4",
-       "text": "<현재의 사실> As you are not here, you can’t see my beautiful dress. → (네가 {여기 없어서;여기에 없어서;여기 없기 때문에} 너는 내 예쁜 드레스를 볼 수 없다.)"
-      },
-      {
-       "id": "l8-subjunctive-s1-5",
-       "text": "형태: If＋주어＋동사의 {과거#ㄱㄱ}형 ~, 주어＋조동사의 {과거#ㄱㄱ}형＋{동사원형#ㄷㅅㅇㅎ} …"
-      },
-      {
-       "id": "l8-subjunctive-s1-6",
-       "text": "※ 가정법 과거의 if절에서 be동사는 주어의 수나 인칭에 상관없이 주로 ({were})를 쓴다."
-      },
-      {
-       "id": "l8-subjunctive-s1-7",
-       "text": "If he {helped#help} me, I could succeed. (그가 나를 도와준다면 나는 성공할 수 있을 텐데.)"
-      },
-      {
-       "id": "l8-subjunctive-s1-8",
-       "text": "If she {were#be} in my situation, she would do the same thing."
-      }
-     ]
-    },
-    {
-     "title": "2. 조건의 if vs 가정의 if",
-     "lines": [
-      {
-       "id": "l8-subjunctive-s2-1",
-       "text": "조건의 if — 용도: {현실#ㅎㅅ}적이고 실제 가능한 조건 / 구조: If + 주어 + {현재#ㅎㅈ} 시제, 주어 + (조동사의 현재형) + 동사원형"
-      },
-      {
-       "id": "l8-subjunctive-s2-2",
-       "text": "가정의 if — 용도: {비현실#ㅂㅎㅅ}적이거나 가상의 상황 / 구조: If + 주어 + {과거#ㄱㄱ} 시제, 주어 + 조동사의 {과거#ㄱㄱ}형 + 동사원형"
-      },
-      {
-       "id": "l8-subjunctive-s2-3",
-       "text": "1. If you exercise regularly, you will feel healthier. → {!조건*|가정}"
-      },
-      {
-       "id": "l8-subjunctive-s2-4",
-       "text": "2. If you could talk to animals, which one would you choose to speak with? → {!조건|가정*}"
-      },
-      {
-       "id": "l8-subjunctive-s2-5",
-       "text": "3. If I had wings, I would fly around the world. → {!조건|가정*}"
-      },
-      {
-       "id": "l8-subjunctive-s2-6",
-       "text": "4. If he studies harder, he will pass the exam. → {!조건*|가정}"
-      }
-     ]
-    }
-   ]
-  },
   "lyricExample": {
    "en": "If I were a star, I would shine for you",
    "ko": "내가 별이라면 너를 위해 빛날 텐데"
-  }
+  },
+  "concept": {
+   "hook": "지금 사실과 다른 일을 상상하며 ‘~라면 …할 텐데’라고 말해요.",
+   "formula": [
+    [
+     "If",
+     "key"
+    ],
+    [
+     "주어",
+     "subj"
+    ],
+    [
+     "과거형 (were)",
+     "verb"
+    ],
+    [
+     ",",
+     "base"
+    ],
+    [
+     "주어",
+     "subj"
+    ],
+    [
+     "would / could",
+     "key"
+    ],
+    [
+     "동사원형",
+     "verb"
+    ]
+   ],
+   "uses": [
+    [
+     "💭",
+     "지금 사실의 반대",
+     "과거형을 쓰지만 뜻은 ‘지금’"
+    ],
+    [
+     "🪄",
+     "be동사는 were",
+     "If I were a bird …"
+    ],
+    [
+     "🔁",
+     "바꿔 보기",
+     "If I were rich, I could … = As I am not rich, I can’t …"
+    ]
+   ],
+   "compare": {
+    "title": "조건 vs 가정",
+    "items": [
+     {
+      "label": "조건 (실제 가능)",
+      "text": "If + 현재, will",
+      "ex": "If it rains tomorrow, we will stay home."
+     },
+     {
+      "label": "가정 (상상)",
+      "text": "If + 과거, would",
+      "ex": "If I were a bird, I would fly to you."
+     }
+    ]
+   },
+   "examples": [
+    {
+     "en": "If I were a star, I would shine for you.",
+     "ko": "내가 별이라면 너를 위해 빛날 텐데.",
+     "hl": [
+      "If I were",
+      "would"
+     ]
+    },
+    {
+     "en": "If you were here, we could sing together.",
+     "ko": "네가 여기 있다면 함께 노래할 수 있을 텐데.",
+     "hl": [
+      "If you were",
+      "could"
+     ]
+    },
+    {
+     "en": "If I had wings, I would fly to you.",
+     "ko": "날개가 있다면 너에게 날아갈 텐데.",
+     "hl": [
+      "If I had",
+      "would"
+     ]
+    }
+   ],
+   "traps": [
+    {
+     "wrong": "If I am a bird, I would fly.",
+     "right": "If I were a bird, I would fly.",
+     "why": "가정법 과거는 if절도 과거형"
+    },
+    {
+     "wrong": "If I were you, I will call her.",
+     "right": "If I were you, I would call her.",
+     "why": "주절에는 would / could / might"
+    }
+   ],
+   "song": "이룰 수 없는 바람이나 상상을 노래할 때 가장 잘 어울려요."
+  },
+  "sheetSource": "3학년 8과 학습지 NO.7 · Grammar (2) 가정법 과거"
  }
 ]

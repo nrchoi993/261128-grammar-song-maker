@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import html2canvas from 'html2canvas';
 import { STAGES, STAGE } from '../shared/stages.js';
+import { grammarCheckState } from '../shared/grammar-check.js';
 import { downloadBlob } from './exports.js';
 
 const clipLines = (text, max = 14) => {
@@ -12,12 +13,14 @@ const today = () => new Date().toLocaleString('ko-KR', { year: 'numeric', month:
 const empty = text => <p className="pc-empty">{text}</p>;
 
 function StepContent({ step, student, units }) {
-  const sheet = id => student.sheetResults?.[id];
+  const seen = id => (student.conceptSeen || []).includes(id);
   const quiz = id => student.quizResults?.[id];
+  const check = grammarCheckState(student);
+  const lastRound = (student.coach || []).at(-1);
   if (step === STAGE.THEME) return <>
     <h3>내 노래의 주제와 분위기</h3>
     {student.theme ? <p className="pc-quote">{student.theme}</p> : empty('아직 주제를 정하는 중이에요.')}
-    {student.chat?.length > 0 && <p className="pc-note">작사 도우미와 {Math.ceil(student.chat.length / 2)}번 이야기를 나눴어요.</p>}
+    {student.chat?.length > 0 && <p className="pc-note">작사 도우미와 {student.chat.filter(item => item.role === 'user').length}번 이야기를 나눴어요.</p>}
   </>;
   if (step === STAGE.KOREAN) return <>
     <h3>1절 · 한국어 가사</h3>
@@ -28,8 +31,8 @@ function StepContent({ step, student, units }) {
     {units.length ? <ul className="pc-list">{units.map(unit => <li key={unit.id}><strong>{unit.title}</strong><small>{unit.form}</small></li>)}</ul> : empty('문법을 고르는 중이에요.')}
   </>;
   if (step === STAGE.SHEET) return <>
-    <h3>개념 학습지 결과</h3>
-    {units.length ? <ul className="pc-list">{units.map(unit => { const result = sheet(unit.id); return <li key={unit.id}><strong>{unit.title}</strong><span className={`pc-tag ${result?.completed ? 'ok' : ''}`}>{result?.completed ? '✓ 완성' : result?.attempts ? `진행 중 · ${result.best}%` : '시작 전'}</span>{result?.attempts > 0 && <small>첫 채점 {result.score}% · {result.attempts}번 채점</small>}</li>; })}</ul> : empty('문법을 먼저 골라야 해요.')}
+    <h3>개념 익히기</h3>
+    {units.length ? <ul className="pc-list">{units.map(unit => <li key={unit.id}><strong>{unit.title}</strong><span className={`pc-tag ${seen(unit.id) ? 'ok' : ''}`}>{seen(unit.id) ? '✓ 개념 카드 완료' : '보는 중'}</span><small>{unit.form}</small></li>)}</ul> : empty('문법을 먼저 골라야 해요.')}
   </>;
   if (step === STAGE.QUIZ) return <>
     <h3>이해 퀴즈 결과 (10문항씩)</h3>
@@ -38,7 +41,7 @@ function StepContent({ step, student, units }) {
   if (step === STAGE.ENGLISH) return <>
     <h3>2절 · 영어 가사</h3>
     {student.englishLyrics ? <p className="pc-lyrics" lang="en">{clipLines(student.englishLyrics)}</p> : empty('영어 가사를 쓰는 중이에요.')}
-    {units.length > 0 && <div className="pc-chips">{units.map(unit => <span key={unit.id}>{unit.title}</span>)}</div>}
+    {units.length > 0 && <ul className="pc-list">{units.map(unit => { const target = lastRound?.targets?.find(item => item.id === unit.id); const ok = check.passed || target?.pass; return <li key={unit.id}><strong>{unit.title}</strong><span className={`pc-tag ${ok ? 'ok' : ''}`}>{ok ? '✓ 문법 점검 통과' : target ? '고치는 중' : '점검 전'}</span></li>; })}</ul>}
   </>;
   if (step === STAGE.POLISH) return <>
     <h3>{student.songTitle ? `♪ ${student.songTitle}` : '노래 다듬기'}</h3>
@@ -47,7 +50,8 @@ function StepContent({ step, student, units }) {
   </>;
   return <>
     <h3>{student.songTitle ? `♪ ${student.songTitle}` : '나의 노래'}</h3>
-    <ul className="pc-list">{units.map(unit => <li key={unit.id}><strong>{unit.title}</strong><span className={`pc-tag ${sheet(unit.id)?.completed ? 'ok' : ''}`}>학습지 {sheet(unit.id)?.completed ? '✓' : '—'}</span><span className={`pc-tag ${quiz(unit.id)?.passed ? 'ok' : ''}`}>퀴즈 {quiz(unit.id)?.score ?? '—'}점</span></li>)}</ul>
+    <ul className="pc-list">{units.map(unit => <li key={unit.id}><strong>{unit.title}</strong><span className={`pc-tag ${quiz(unit.id)?.passed ? 'ok' : ''}`}>퀴즈 {quiz(unit.id)?.score ?? '—'}점</span><span className={`pc-tag ${check.passed ? 'ok' : ''}`}>문법 점검 {check.passed ? '✓' : '—'}</span></li>)}</ul>
+    {student.musicStyle && <p className="pc-note" lang="en">Styles · {student.musicStyle}</p>}
     {student.finalLyrics ? <p className="pc-lyrics">{clipLines(student.finalLyrics, 12)}</p> : null}
     {student.sunoUrl && <p className="pc-note">🎧 {student.sunoUrl}</p>}
   </>;

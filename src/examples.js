@@ -1,17 +1,17 @@
 // Worked examples shown beside each step, and the sample used by the teacher preview.
-export const SAMPLE_GRAMMAR = ['l2-so-that', 'l8-subjunctive'];
 
 export const STEP_GUIDES = [
   {
-    goal: '노래에 담을 장면 하나와 마음 하나를 정해요.',
-    checklist: ['누구에게 전하는 노래인가요?', '떠오르는 장면 하나를 골라요.', '그때의 감정과 분위기를 한 문장으로 정리해요.'],
+    goal: '도우미와 이야기하며 노래에 담을 장면과 마음을 찾아요.',
+    checklist: ['소재 칩을 하나 골라 대화를 시작해요.', '장면 → 감정 → 들려줄 사람 → 분위기 순서로 답해요.', '3번 이야기하면 주제와 분위기가 자동으로 채워져요. 마음에 맞게 고쳐요.', '마음에 들지 않으면 ‘대화 다시 시작하기’를 눌러요.'],
     example: {
-      title: '주제 정리 예시',
+      title: '주제 찾기 대화 예시',
       blocks: [
-        { label: '도우미에게 말하기', text: '졸업을 앞두고 우리 반 친구들에게 고맙다고 말하고 싶어요.' },
-        { label: '내 노래의 주제와 분위기', text: '졸업을 앞둔 우리 반 친구들에게, 서로의 꿈을 응원하는 마음을 밝고 따뜻한 팝으로 전하고 싶다.' },
+        { label: '소재 고르기', text: '👫 친구·우정' },
+        { label: '도우미 → 나', text: '친구와 함께한 장면 중 가장 먼저 떠오르는 건 뭐예요?\n→ 쉬는 시간에 창가에서 같이 웃던 때요.' },
+        { label: '자동으로 채워진 주제와 분위기', text: '졸업을 앞둔 우리 반 친구들에게, 창가에서 함께 웃던 시간을 떠올리며 서로의 꿈을 응원하는 마음을 밝고 따뜻한 팝으로 전한다.' },
       ],
-      tip: '“누구에게 + 어떤 장면 + 어떤 마음 + 분위기”를 넣으면 다음 단계가 쉬워져요.',
+      tip: '“누구에게 + 어떤 장면 + 어떤 마음 + 분위기”가 들어가면 다음 단계가 쉬워져요.',
     },
   },
   {
@@ -25,7 +25,7 @@ export const STEP_GUIDES = [
   },
   {
     goal: '내 가사를 영어로 옮길 때 쓸 문법을 2가지 이상 골라요.',
-    checklist: ['가사 속 표현과 어울리는 문법 찾기', 'AI 추천은 참고만, 선택은 내가', '2~5개 선택'],
+    checklist: ['가사 속 표현과 어울리는 문법 찾기', 'AI 추천은 참고만, 선택은 내가', '사용한 문법 표현은 영어 가사에 넣기'],
     example: {
       title: '가사 → 문법 연결 예시',
       blocks: [
@@ -33,82 +33,73 @@ export const STEP_GUIDES = [
         { label: '“내가 별이라면 너를 비출 텐데”', text: '가정법 과거 → If I were a star, I would shine for you.' },
         { label: '“어떻게 말해야 할지 모르겠어”', text: '의문사 + to부정사 → I don’t know how to say it.' },
       ],
-      tip: '가사에 “~하도록, ~라면, ~인지, ~하는 것” 같은 말이 있으면 연결되는 문법이 있어요.',
+      tip: '고른 문법은 6단계 문법 점검에서 영어 가사에 바르게 들어갔는지 확인해요.',
     },
   },
   {
-    goal: '수업 PPT를 보며 학습지 문법 부분의 빈칸을 채워요.',
-    checklist: ['왼쪽 개념 슬라이드를 넘기며 읽기', '오른쪽 학습지 빈칸 채우기', '채점 후 틀린 칸만 다시 고치기 — 모두 맞히면 완료'],
+    goal: '고른 문법의 개념 카드를 끝까지 넘겨 보며 익혀요.',
+    checklist: ['핵심 공식의 색깔 블록을 소리 내어 읽기', '예문의 형광펜 부분이 공식의 어디인지 찾기', '종이 학습지에 공식·예문을 옮겨 적기', '마지막 장 ‘내 가사에 넣기’까지 보면 ✓'],
     example: {
-      title: '빈칸 채우기 예시',
+      title: '개념 카드 읽는 법',
       blocks: [
-        { label: '학습지 문장', text: '☞ whether / if 뒤에는 [ 주어 ] + [ 동사 ]가 나온다.' },
-        { label: '초성 힌트 활용', text: '‘ㅈㅅㅅ’처럼 회색 힌트가 보이면 첫소리에 맞는 말을 넣어요. → 접속사' },
-        { label: '고르는 칸', text: '선택 칸은 눌러서 알맞은 말을 골라요. 예: 가주어 it은 ‘그것’이라고 [해석하지 않는다].' },
+        { label: '01 핵심 공식', text: '주어 + 동사 + [so that] + 주어 + can + 동사원형' },
+        { label: '04 예문', text: 'I sing out loud [so that] you [can] hear me.' },
+        { label: '05 자주 하는 실수', text: '✗ I run so that I can to win.\n✓ I run so that I can win.' },
       ],
-      tip: '한 번 채점하면 ‘정답 보기’가 열려요. 정답을 보고 직접 다시 써야 완료돼요.',
+      tip: '휴대전화에서는 카드를 좌우로 밀어서 넘길 수 있어요.',
     },
   },
   {
-    goal: '문법마다 10문제를 풀고 80점 이상이면 통과해요.',
-    checklist: ['객관식은 보기를 골라요.', '단답형은 철자와 띄어쓰기를 확인해요.', '틀린 문제의 해설을 읽고 다시 도전'],
+    goal: '문법마다 객관식 10문제를 풀고 80점 이상이면 통과해요.',
+    checklist: ['문제를 끝까지 읽고 보기 4개를 모두 비교', '헷갈리면 ‘핵심 공식 다시 보기’ 열기', '틀린 문제의 해설을 읽고 다시 도전'],
     example: {
-      title: '단답형 답 쓰기 예시',
+      title: '보기 고르는 요령',
       blocks: [
         { label: '문제', text: 'I have no time ______. (waste)' },
-        { label: '이렇게 써요', text: 'to waste' },
-        { label: '이렇게 쓰지 않아요', text: 'I have no time to waste. (빈칸 부분만 쓰라는 문제에서 전체 문장 쓰기)' },
+        { label: '생각하기', text: '명사 time을 꾸미는 말 → to + 동사원형' },
+        { label: '정답', text: 'to waste' },
       ],
-      tip: '‘문장 전체를 쓰세요’라는 문제는 대문자와 마침표까지 쓰면 좋아요. 대소문자·마침표는 채점에 영향을 주지 않아요.',
+      tip: '통과하면 종이 활동지 정답을 확인할 수 있어요.',
     },
   },
   {
-    goal: '1절의 마음을 이어, 고른 문법으로 영어 2절을 4~8줄 써요.',
-    checklist: ['고른 문법을 한 번 이상 사용', '한 줄 4~8단어', 'AI 점검은 고칠 곳 힌트만 받기'],
+    goal: '1절의 마음을 이어, 고른 문법을 모두 넣어 영어 2절을 써요.',
+    checklist: ['고른 문법을 한 줄에 하나씩 넣기', '‘문법 점검받기’로 바르게 썼는지 확인', '점검할 때마다 힌트가 더 구체적으로 바뀌어요', '그 밖의 오류는 참고만 — 진행에는 영향 없음'],
     example: {
       title: '영어 2절 예시 (so that · 가정법 과거)',
-      blocks: [{ label: 'VERSE 2', text: 'I sing out loud so that you can hear me\nIf I were a star, I would shine for you\nWe walk our ways, but we stay as one\nRemember the light of our little room' }],
-      tip: '각 줄 끝에 쓴 문법을 표시해 보세요. 예) 1줄 so that, 2줄 가정법 과거',
+      blocks: [
+        { label: 'VERSE 2', text: 'I sing out loud so that you can hear me\nIf I were a star, I would shine for you\nWe walk our ways, but we stay as one\nRemember the light of our little room' },
+        { label: '문법 점검 결과', text: '✅ 목적의 so that · ✅ 가정법 과거 → 다음 단계 열림' },
+      ],
+      tip: '힌트 단계: ① 스스로 찾기 질문 → ② 규칙 힌트 → ③ 문장 틀 → ④ 예시 문장',
     },
   },
   {
-    goal: '1절·2절을 합쳐 부르기 좋게 다듬고, 제목과 스타일을 정해요.',
-    checklist: ['[Verse 1] 아래 한국어, [Verse 2] 아래 영어', '제목 정하기', '스타일 칩: 장르 → 분위기 → 악기 → 보컬 → 빠르기 순서로 고르기'],
+    goal: '스타일을 고르고, 제목을 붙이고, 1·2절을 부르기 좋게 다듬어요.',
+    checklist: ['스타일 칩: 장르 → 분위기 → 악기 → 보컬 → 빠르기', '스타일 아래에서 노래 제목 정하기', '[Verse 1] 아래 한국어, [Verse 2] 아래 영어'],
     example: {
-      title: '최종 가사 · 스타일 예시',
+      title: '스타일 · 제목 · 가사 예시',
       blocks: [
-        { label: '노래 제목', text: '창가의 우리' },
         { label: 'Styles (칩으로 고른 결과)', text: 'indie pop, warm, hopeful, acoustic guitar, piano, bright female vocals, mid tempo, 100 BPM, Korean and English bilingual lyrics' },
+        { label: '노래 제목', text: '창가의 우리' },
         { label: 'Lyrics', text: '[Verse 1]\n쉬는 시간 창가에 모여 앉아\n별것 아닌 얘기에 한참 웃었지\n\n[Verse 2]\nI sing out loud so that you can hear me\nIf I were a star, I would shine for you' },
       ],
       tip: '가사 칸에는 실제로 부를 말과 [Verse] 같은 구조 태그만 적어요.',
     },
   },
   {
-    goal: '결과 파일을 저장해 선생님이 안내한 방법으로 제출해요.',
-    checklist: ['결과 CSV 저장 (제출용)', '필요하면 작품 PNG 저장', '고쳤다면 새 파일로 다시 제출'],
+    goal: '마지막으로 점검하고, Suno에서 노래를 만들고, 작품 이미지로 제출해요.',
+    checklist: ['점검 목록이 모두 ✓인지 확인', '가사·스타일·제목을 복사해 Suno에 붙여 넣기', '완성한 노래 링크 붙여 넣기 (선택)', '📸 작품 이미지를 저장해 패들렛에 올리기'],
     example: {
-      title: '제출 예시',
+      title: 'Suno에서 만들기',
       blocks: [
-        { label: '파일 이름', text: '30401_홍길동_작사결과.csv' },
-        { label: '제출 방법 예', text: '학급 클래스룸 과제에 CSV 파일 첨부 → 제출' },
+        { label: '1. 복사', text: 'Lyrics → Styles → Title 순서로 복사 버튼 누르기' },
+        { label: '2. Suno', text: 'Create → Custom 켜기 → 각 칸에 붙여 넣기 → Instrumental 끄고 Create' },
+        { label: '3. 제출', text: '📸 작품 이미지 저장 → 패들렛 + → 업로드' },
       ],
-      tip: 'JSON 학습 파일은 다른 기기에서 이어 쓰거나 백업할 때 사용해요.',
+      tip: 'Suno 화면은 업데이트에 따라 메뉴 이름이 조금 다를 수 있어요.',
     },
   },
 ];
 
-/** Complete sample content for the teacher preview. */
-export function previewSample(curriculum, selected) {
-  const ids = (selected && selected.length >= 2 ? selected : SAMPLE_GRAMMAR).filter(id => curriculum.some(unit => unit.id === id));
-  const lines = ids.map(id => curriculum.find(unit => unit.id === id)?.lyricExample?.en).filter(Boolean);
-  const english = [...lines, 'We walk our ways, but we stay as one', 'Remember the light of our little room'].slice(0, Math.max(4, lines.length));
-  return {
-    theme: '졸업을 앞둔 우리 반 친구들에게 서로의 꿈을 응원하는 마음을 밝고 따뜻한 팝으로 전하기',
-    koreanLyrics: STEP_GUIDES[1].example.blocks[0].text,
-    selectedGrammar: ids,
-    englishLyrics: english.join('\n'),
-    songTitle: '창가의 우리',
-    musicStyle: 'indie pop, warm, hopeful, acoustic guitar, piano, bright female vocals, mid tempo, 100 BPM, Korean and English bilingual lyrics',
-  };
-}
+export { previewSample, SAMPLE_GRAMMAR } from '../shared/sample.js';

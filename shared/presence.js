@@ -1,0 +1,52 @@
+// 학생 참여 상태 판정. 서버(교사 대시보드)와 학생 화면이 같은 기준을 써요.
+import { STAGE } from './stages.js';
+
+export const PRESENCE = Object.freeze({
+  HEARTBEAT_MS: 25000,      // 화면을 보고 있을 때 연결 신호 간격
+  IDLE_AFTER_MS: 90000,     // 입력·스크롤이 이만큼 없으면 ‘반응 없음’
+  HIDDEN_AWAY_MS: 60000,    // 다른 창으로 간 지 1분이 넘으면 ‘이탈 중’
+  IDLE_AWAY_MS: 180000,     // 반응 없음이 3분 더 이어지면 ‘이탈 중’
+  LOST_SUSPECT_MS: 70000,   // 연결 신호가 끊긴 지 70초 → 이탈 의심
+  LOST_AWAY_MS: 150000,     // 2분 30초 → 이탈 중
+  OFFLINE_MS: 30 * 60000,   // 30분 넘게 소식이 없으면 접속 종료로 봐요.
+});
+
+export const STATUS = Object.freeze({
+  done: { label: '활동 완료', tone: 'done', order: 3 },
+  active: { label: '활동 중', tone: 'active', order: 2 },
+  suspect: { label: '이탈 의심', tone: 'suspect', order: 0 },
+  away: { label: '이탈 중', tone: 'away', order: 1 },
+  offline: { label: '접속 종료', tone: 'offline', order: 4 },
+});
+
+export const REASON = Object.freeze({ hidden: '다른 창·앱으로 이동', idle: '입력 없음', lost: '연결 끊김', left: '나가기', back: '돌아옴', join: '입장' });
+
+/** @returns {{status:keyof STATUS, reason:string, since:number}} */
+export function presenceStatus(student, presence, now = Date.now()) {
+  const done = (student?.stage ?? 0) >= STAGE.SUBMIT;
+  if (!presence) return { status: done ? 'done' : 'offline', reason: '', since: 0 };
+  const silent = now - (presence.at || 0);
+  if (presence.state === 'left' || silent > PRESENCE.OFFLINE_MS) return { status: done ? 'done' : 'offline', reason: presence.state === 'left' ? 'left' : 'lost', since: presence.since || presence.at || 0 };
+  if (done) return { status: 'done', reason: '', since: presence.since || 0 };
+  if (silent > PRESENCE.LOST_AWAY_MS) return { status: 'away', reason: presence.state === 'hidden' ? 'hidden' : 'lost', since: presence.at };
+  const span = now - (presence.since || presence.at || now);
+  if (presence.state === 'hidden') return { status: span >= PRESENCE.HIDDEN_AWAY_MS ? 'away' : 'suspect', reason: 'hidden', since: presence.since };
+  if (presence.state === 'idle') return { status: span >= PRESENCE.IDLE_AWAY_MS ? 'away' : 'suspect', reason: 'idle', since: presence.since };
+  if (silent > PRESENCE.LOST_SUSPECT_MS) return { status: 'suspect', reason: 'lost', since: presence.at };
+  return { status: 'active', reason: '', since: presence.since || presence.at };
+}
+
+/** Next presence record after a heartbeat. Returns the event to log when the state changed. */
+export function nextPresence(previous, state, now) {
+  const prev = previous || null;
+  if (!prev) return { presence: { state, since: now, at: now, away: 0, awayMs: 0 }, event: { type: state === 'active' ? 'join' : state, at: now } };
+  if (prev.state === state) return { presence: { ...prev, at: now }, event: null };
+  const wasAway = ['hidden', 'idle'].includes(prev.state);
+  const goesAway = ['hidden', 'idle'].includes(state);
+  const presence = { ...prev, state, since: now, at: now };
+  if (goesAway && !wasAway) presence.away = (prev.away || 0) + 1;
+  let ms = 0;
+  if (wasAway) { ms = Math.max(0, now - (prev.since || now)); presence.awayMs = (prev.awayMs || 0) + ms; }
+  const type = state === 'active' ? (wasAway ? 'back' : 'join') : state;
+  return { presence, event: { type, at: now, ...(ms ? { ms } : {}) } };
+}

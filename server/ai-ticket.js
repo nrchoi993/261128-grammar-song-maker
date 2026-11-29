@@ -4,9 +4,9 @@ import {AppError} from './core.js';
 import {DEFAULT_PROVIDER,validateApiKey,validateModel,validateProvider} from './ai.js';
 const PURPOSE='grammar-song-maker:class-ai:v2';
 function key(env){return createHash('sha256').update(PURPOSE).update('\0').update(appSecret(env)).digest();}
-export function createAiTicket({apiKey,model,provider=DEFAULT_PROVIDER},env=process.env,now=Date.now()) {
+export function createAiTicket({apiKey,model,provider=DEFAULT_PROVIDER},env=process.env,now=Date.now(),{days:requested}={}) {
   const id=validateProvider(provider);
-  const days=Number(env.AI_TICKET_DAYS||30),lifetime=Number.isInteger(days)&&days>=1&&days<=90?days:30;
+  const days=Number(requested||env.AI_TICKET_DAYS||30),lifetime=Number.isInteger(days)&&days>=1&&days<=3650?days:30;
   const expiresAt=now+lifetime*86400000;
   const modelId=validateModel(model,id);
   const payload=JSON.stringify({v:2,purpose:PURPOSE,provider:id,apiKey:validateApiKey(apiKey,id),model:modelId,iat:now,exp:expiresAt});
@@ -27,8 +27,8 @@ export function readAiTicket(ticket,env=process.env,now=Date.now()) {
     payload.provider=payload.provider||'gemini';
     if(payload.v!==2||payload.purpose!==PURPOSE||!Number.isFinite(payload.exp)||!Number.isFinite(payload.iat)||payload.iat>now+60000)throw new Error();
     validateApiKey(payload.apiKey,payload.provider);validateModel(payload.model,payload.provider);
-  } catch {throw new AppError('AI_TICKET_INVALID','AI 수업 설정을 확인할 수 없습니다. 교사에게 새 수업 링크를 요청해 주세요.',401);}
-  if(payload.exp<=now)throw new AppError('AI_TICKET_EXPIRED','AI 수업 설정의 사용 기간이 지났습니다. 교사가 API 키를 다시 등록하고 새 링크를 공유해 주세요.',409);
+  } catch {throw new AppError('AI_TICKET_INVALID','저장된 AI 연결 정보를 읽지 못했습니다. 교사가 AI 연결을 다시 저장해 주세요.',401);}
+  if(payload.exp<=now)throw new AppError('AI_TICKET_EXPIRED','AI 연결 기간이 지났습니다. 교사가 API 키를 다시 저장해 주세요.',409);
   return {apiKey:payload.apiKey,model:payload.model,provider:payload.provider};
 }
 export function aiCredential(ticket,env=process.env,now=Date.now()) {
@@ -36,5 +36,5 @@ export function aiCredential(ticket,env=process.env,now=Date.now()) {
   if(env.GEMINI_API_KEY)return {apiKey:validateApiKey(env.GEMINI_API_KEY,'gemini'),model:validateModel(env.GEMINI_DEFAULT_MODEL||undefined,'gemini'),provider:'gemini'};
   if(env.OPENAI_API_KEY)return {apiKey:validateApiKey(env.OPENAI_API_KEY,'openai'),model:validateModel(env.OPENAI_DEFAULT_MODEL||undefined,'openai'),provider:'openai'};
   if(env.ANTHROPIC_API_KEY)return {apiKey:validateApiKey(env.ANTHROPIC_API_KEY,'anthropic'),model:validateModel(env.ANTHROPIC_DEFAULT_MODEL||undefined,'anthropic'),provider:'anthropic'};
-  throw new AppError('API_KEY_MISSING','AI 설정이 없는 수업입니다. 교사에게 API 키를 등록한 수업 링크를 요청해 주세요.',409);
+  throw new AppError('API_KEY_MISSING','AI가 연결되지 않은 수업입니다. 선생님께 알려 주세요.',409);
 }

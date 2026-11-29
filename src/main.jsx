@@ -1,7 +1,6 @@
 import React, { useCallback, useState, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { friendlyError, isPreviewMode } from './api.js';
-import { isDemoMode } from './demo.js';
 import './styles.css';
 const Student = React.lazy(() => import('./Student.jsx'));
 const Teacher = React.lazy(() => import('./Teacher.jsx'));
@@ -32,20 +31,19 @@ function sessionValue(key, value) {
 function resolveContext() {
   const path = location.pathname.replace(/\/$/, '') || '/';
   const preview = isPreviewMode();
-  const demo = isDemoMode();
-  if (path === '/student' && !preview && !demo) {
-    const entry = `/student${location.search}`;
-    if (new URLSearchParams(location.search).has('class')) sessionValue(STUDENT_ENTRY_KEY, entry);
-    return { path, home: sessionValue(STUDENT_ENTRY_KEY) || entry, label: 'STUDENT STUDIO', mode: 'student' };
+  if (path === '/teacher' && new URLSearchParams(location.search).get('demo') === '1') { location.replace('/teacher'); return { redirecting: true }; }
+  if (path === '/student' && !preview) {
+    const code = new URLSearchParams(location.search).get('code');
+    const entry = code ? `/student?code=${encodeURIComponent(code)}` : sessionValue(STUDENT_ENTRY_KEY) || '/student';
+    sessionValue(STUDENT_ENTRY_KEY, entry);
+    return { path, home: entry, label: 'STUDENT STUDIO', mode: 'student' };
   }
-  if (path === '/' ) {
+  if (path === '/') {
     const entry = sessionValue(STUDENT_ENTRY_KEY);
     if (entry) { location.replace(entry); return { path: '/student', home: entry, label: 'STUDENT STUDIO', mode: 'student', redirecting: true }; }
   }
   if (path === '/student' && preview) return { path, home: '/teacher', label: 'TEACHER PREVIEW', mode: 'preview' };
-  if (path === '/student' && demo) return { path, home: '/teacher?demo=1', label: 'DEMO STUDENT', mode: 'demo' };
-  if (path === '/teacher') sessionValue(STUDENT_ENTRY_KEY, null);
-  if (path === '/teacher') return { path, home: demo ? '/teacher?demo=1' : '/teacher', label: demo ? 'DEMO CLASSROOM' : 'TEACHER STUDIO', mode: 'teacher' };
+  if (path === '/teacher') { sessionValue(STUDENT_ENTRY_KEY, null); return { path, home: '/teacher', label: 'TEACHER STUDIO', mode: 'teacher' }; }
   return { path, home: '/', label: 'YOUR WORDS, YOUR SONG', mode: 'home' };
 }
 
@@ -97,9 +95,9 @@ function Brand({ href, mode }) {
 function Home() {
   return <main className="home narrow">
     <section className="home-hero"><span className="eyebrow">WRITE · LEARN · SING</span><h1>내가 쓴 이야기에<br/><em>영어의 리듬</em>을 더해요.</h1><p className="home-description">한국어로 마음을 쓰고, 배운 문법으로 영어 가사를 완성하세요. 나만의 한영 노래를 만드는 작은 스튜디오.</p>
-      <div className="home-actions"><a className="btn primary lg" href="/student">학생으로 시작하기 →</a><a className="btn lg" href="/teacher">교사 대시보드</a><a className="btn ghost lg" href="/teacher?demo=1">가상 반 체험</a></div>
+      <div className="home-actions"><a className="btn primary lg" href="/student">학생으로 시작하기 →</a><a className="btn lg" href="/teacher">교사 대시보드</a></div>
     </section>
-    <ol className="home-track">{[['이야기 찾기','나의 경험과 마음을 발견해요.'],['문법 익히기','PPT로 개념을 보고 학습지와 퀴즈로 확인해요.'],['노래로 완성하기','한국어 1절, 영어 2절을 이어요.']].map(([title,text],index)=><li key={title}><span>0{index+1}</span><h3>{title}</h3><p>{text}</p></li>)}</ol>
+    <ol className="home-track">{[['이야기 찾기','나의 경험과 마음을 발견해요.'],['문법 익히기','개념 카드로 익히고 퀴즈로 확인해요.'],['노래로 완성하기','영어 2절을 점검받고 Suno로 노래를 만들어요.']].map(([title,text],index)=><li key={title}><span>0{index+1}</span><h3>{title}</h3><p>{text}</p></li>)}</ol>
     <div className="home-note"><span className="music-note" aria-hidden="true">♪</span><p>멋진 노래의 시작은<br/><strong>완벽한 문장보다, 나의 이야기.</strong></p><div className="sound-bars" aria-hidden="true">{[19,38,28,58,42,72,50,34,56,25,42,18].map((h,i)=><i key={i} style={{height:h}}/>)}</div></div>
   </main>;
 }

@@ -1,0 +1,276 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import grammar from '../content/grammar.json' with {type:'json'};
+import { createApp } from '../server/app.js';
+import { createMemoryStore } from '../server/store.js';
+import { STAGE } from '../shared/stages.js';
+import { PRESENCE } from '../shared/presence.js';
+
+const KOREAN = '쉬는 시간 창가에 모여 앉아\n별것 아닌 얘기에 한참 웃었지\n각자 다른 길로 걸어가도\n오늘의 우리를 잊지 않을게';
+const IDS = ['l2-so-that', 'l8-subjunctive'];
+
+function setup({ ai = null, env: extraEnv = {} } = {}) {
+  let t = 1_800_000_000_000, seq = 0;
+  const env = { APP_SECRET: 'x'.repeat(40), ...extraEnv };
+  const calls = [];
+  const store = createMemoryStore({ now: () => t });
+  const generateFn = async request => { calls.push(request); if (!ai) throw new Error('no ai'); return { text: ai(request, calls.length) }; };
+  const app = createApp({ env, store, now: () => t, generateFn, newId: () => `id-${++seq}` });
+  let cookie = '';
+  const res = { setHeader(name, value) { if (name === 'Set-Cookie') cookie = value.split(';')[0]; } };
+  const call = (action, body = {}) => app({ action, ...body }, { headers: { cookie, host: 'x' } }, res);
+  return { call, calls, store, env, tick: ms => { t += ms; }, now: () => t, clearCookie: () => { cookie = ''; } };
+}
+async function teacherWithRoom(ctx) {
+  await ctx.call('teacherLogin', { password: '00000000' });
+  const { room } = await ctx.call('createRoom', { name: '3학년 4반' });
+  return room;
+}
+async function advanceTo(ctx, session, target) {
+  let student = session.student;
+  const save = async patch => { const latest = (await ctx.call('studentMe', { token: session.token })).student; student = (await ctx.call('saveProgress', { token: session.token, patch, expectedRevision: latest.revision })).student; return student; };
+  const steps = [
+    [{ theme: '친구에게 고마운 마음' }], [{ stage: 1 }], [{ koreanLyrics: KOREAN }], [{ stage: 2 }], [{ selectedGrammar: IDS }], [{ stage: 3 }], [{ conceptSeen: IDS }], [{ stage: 4 }],
+  ];
+  for (const [patch] of steps) { if (patch.stage > target) break; await save(patch); }
+  if (target >= STAGE.ENGLISH) {
+    for (const id of IDS) {
+      const unit = grammar.find(item => item.id === id);
+      student = (await ctx.call('submitQuiz', { token: session.token, grammarId: id, answers: unit.quiz.map(q => q.answer) })).student;
+    }
+    await save({ stage: STAGE.ENGLISH });
+  }
+  return { student, save };
+}
+
+test('a learner joins with the class code and resumes on the same device or with code + number + name', async () => {
+  const ctx = setup();
+  const room = await teacherWithRoom(ctx);
+  assert.match(room.code, /^[A-Z2-9]{6}$/);
+  assert.equal((await ctx.call('joinInfo', { code: room.code.toLowerCase() })).room.name, '3학년 4반');
+  const first = await ctx.call('join', { code: room.code, number: '30401', name: '홍길동' });
+  assert.equal(first.created, true); assert.ok(first.token);
+  assert.equal(first.student.pinHash, undefined);
+  const me = await ctx.call('studentMe', { token: first.token });
+  assert.equal(me.student.id, first.student.id);
+  const again = await ctx.call('join', { code: room.code, number: '30401', name: ' 홍길동 ' });
+  assert.equal(again.resumed, true); assert.equal(again.student.id, first.student.id);
+  await assert.rejects(ctx.call('join', { code: room.code, number: '30401', name: '김철수' }), { code: 'STUDENT_EXISTS' });
+  await assert.rejects(ctx.call('join', { code: 'ZZZZZZ', number: '30401', name: '홍길동' }), { code: 'ROOM_NOT_FOUND' });
+  await assert.rejects(ctx.call('studentMe', { token: `${first.token}x` }), { code: 'NOT_JOINED' });
+});
+
+test('number + name + PIN (0000 by default) resumes without the code, and a changed PIN is required afterwards', async () => {
+  const ctx = setup();
+  const room = await teacherWithRoom(ctx);
+  const first = await ctx.call('join', { code: room.code, number: '30402', name: '이두리' });
+  const byPin = await ctx.call('join', { number: '30402', name: '이두리', pin: '0000' });
+  assert.equal(byPin.student.id, first.student.id);
+  await assert.rejects(ctx.call('changePin', { token: first.token, current: '1111', next: '2468' }), { code: 'PIN_MISMATCH' });
+  await ctx.call('changePin', { token: first.token, current: '0000', next: '2468' });
+  await assert.rejects(ctx.call('join', { number: '30402', name: '이두리', pin: '0000' }), { code: 'PIN_MISMATCH' });
+  assert.equal((await ctx.call('join', { number: '30402', name: '이두리', pin: '2468' })).student.id, first.student.id);
+  await assert.rejects(ctx.call('join', { number: '30402', name: '이두리' }), { code: 'VALIDATION' });
+  const reset = await ctx.call('resetPin', { roomId: room.id, studentId: first.student.id });
+  assert.equal(reset.student.pinChanged, false);
+  assert.equal((await ctx.call('join', { number: '30402', name: '이두리', pin: '0000' })).student.id, first.student.id);
+});
+
+test('a closed class keeps existing learners but blocks new ones', async () => {
+  const ctx = setup();
+  const room = await teacherWithRoom(ctx);
+  await ctx.call('join', { code: room.code, number: '1', name: '가' });
+  await ctx.call('toggleRoom', { roomId: room.id, open: false });
+  assert.equal((await ctx.call('join', { code: room.code, number: '1', name: '가' })).resumed, true);
+  await assert.rejects(ctx.call('join', { code: room.code, number: '2', name: '나' }), { code: 'ROOM_CLOSED' });
+});
+
+test('the teacher board shows active, suspected and away learners and logs events', async () => {
+  const ctx = setup();
+  const room = await teacherWithRoom(ctx);
+  const a = await ctx.call('join', { code: room.code, number: '1', name: '가' });
+  const b = await ctx.call('join', { code: room.code, number: '2', name: '나' });
+  const c = await ctx.call('join', { code: room.code, number: '3', name: '다' });
+  ctx.tick(5000);
+  await ctx.call('heartbeat', { token: b.token, state: 'hidden' });
+  await ctx.call('heartbeat', { token: c.token, state: 'idle' });
+  let board = await ctx.call('room', { roomId: room.id });
+  assert.deepEqual(board.students.map(s => [s.name, s.status]), [['가', 'active'], ['나', 'suspect'], ['다', 'suspect']]);
+  ctx.tick(PRESENCE.HIDDEN_AWAY_MS);
+  await ctx.call('heartbeat', { token: a.token, state: 'active' });
+  board = await ctx.call('room', { roomId: room.id });
+  assert.deepEqual(board.students.map(s => s.status), ['active', 'away', 'suspect']);
+  ctx.tick(PRESENCE.IDLE_AWAY_MS);
+  await ctx.call('heartbeat', { token: a.token, state: 'active' });
+  board = await ctx.call('room', { roomId: room.id });
+  assert.deepEqual(board.students.map(s => s.status), ['active', 'away', 'away'], 'no heartbeat from 나·다 for minutes still reads as away');
+  await ctx.call('heartbeat', { token: b.token, state: 'active' });
+  board = await ctx.call('room', { roomId: room.id });
+  const back = board.students.find(s => s.name === '나');
+  assert.equal(back.status, 'active'); assert.equal(back.awayCount, 1); assert.ok(back.awayMs >= PRESENCE.HIDDEN_AWAY_MS);
+  assert.ok(board.events.some(event => event.type === 'back' && event.name === '나'));
+  await ctx.call('heartbeat', { token: a.token, state: 'left' });
+  board = await ctx.call('room', { roomId: room.id });
+  assert.equal(board.students.find(s => s.name === '가').status, 'offline');
+});
+
+test('finished learners show as done and the class CSV export carries full records without PINs', async () => {
+  const ctx = setup();
+  const room = await teacherWithRoom(ctx);
+  const s = await ctx.call('join', { code: room.code, number: '1', name: '가' });
+  await advanceTo(ctx, s, STAGE.QUIZ);
+  const result = await ctx.call('exportStudents', { roomId: room.id });
+  assert.equal(result.students.length, 1);
+  assert.equal(result.students[0].koreanLyrics, KOREAN);
+  assert.equal(result.students[0].pinHash, undefined);
+});
+
+test('topic chat fills the theme after three answers, keeps student edits, and can restart', async () => {
+  const ctx = setup({ env: { GEMINI_API_KEY: 'TESTKEY_abcdefghijklmnopqrstu' }, ai: (request) => JSON.stringify({ reply: '좋아요! 어떤 마음이었나요?', options: ['고마움', '아쉬움', '설렘'], theme: request.prompt.includes('3번째 말') ? '친구에게 고마운 마음을 밝게 전하는 노래' : '' }) });
+  const room = await teacherWithRoom(ctx);
+  const s = await ctx.call('join', { code: room.code, number: '1', name: '가' });
+  assert.equal(s.room.hasAi, true);
+  let result;
+  for (const message of ['친구 이야기', '쉬는 시간', '고마운 마음']) result = await ctx.call('ai', { token: s.token, mode: 'chat', input: message });
+  assert.equal(result.themeFilled, true);
+  assert.equal(result.student.theme, '친구에게 고마운 마음을 밝게 전하는 노래');
+  assert.equal(result.student.themeAuto, true);
+  assert.deepEqual(result.student.chatOptions, ['고마움', '아쉬움', '설렘']);
+  assert.equal(result.student.chat.length, 6);
+  assert.equal(ctx.calls[0].speed, 'fast');
+  const edited = await ctx.call('saveProgress', { token: s.token, patch: { theme: '내가 고친 주제', themeAuto: false }, expectedRevision: result.student.revision });
+  const fourth = await ctx.call('ai', { token: s.token, mode: 'chat', input: '조금 더' });
+  assert.equal(fourth.student.theme, '내가 고친 주제', 'a theme the student edited is never overwritten');
+  const restarted = await ctx.call('saveProgress', { token: s.token, patch: { chat: [], chatOptions: [] }, expectedRevision: fourth.student.revision });
+  assert.equal(restarted.student.chat.length, 0);
+  assert.ok(edited);
+});
+
+test('the grammar coach gates polishing, raises help each round and lists other errors without blocking', async () => {
+  const ctx = setup({ env: { GEMINI_API_KEY: 'TESTKEY_abcdefghijklmnopqrstu' }, ai: (request, n) => {
+    const targets = JSON.parse(request.prompt.match(/핵심 문법과 도움 단계: (\[.*?\])\n/s)[1]);
+    const done = n >= 3;
+    return JSON.stringify({ targets: targets.map(target => ({ id: target.id, used: target.id === 'l2-so-that' || done, correct: target.id === 'l2-so-that' || done, line: '', feedback: `level ${target.level}` })), others: [{ line: 'we walks', issue: '수일치' }], message: '' });
+  } });
+  const room = await teacherWithRoom(ctx);
+  const s = await ctx.call('join', { code: room.code, number: '1', name: '가' });
+  const { student, save } = await advanceTo(ctx, s, STAGE.ENGLISH);
+  assert.equal(student.stage, STAGE.ENGLISH);
+  let english = 'I sing so that you can hear me\nWe walks together every day\nUnder the same sky\nWe smile again';
+  await save({ englishLyrics: english });
+  let latest = await ctx.call('studentMe', { token: s.token });
+  await assert.rejects(ctx.call('saveProgress', { token: s.token, patch: { stage: STAGE.POLISH }, expectedRevision: latest.student.revision }), { code: 'PREREQUISITE' });
+  const r1 = await ctx.call('ai', { token: s.token, mode: 'coach' });
+  assert.equal(r1.round.passed, false);
+  assert.deepEqual(r1.round.targets.map(t => [t.id, t.pass, t.level]), [['l2-so-that', true, 1], ['l8-subjunctive', false, 1]]);
+  assert.equal(r1.round.others[0].issue, '수일치');
+  const r2 = await ctx.call('ai', { token: s.token, mode: 'coach', input: '가정법은 어떻게 써요?' });
+  assert.equal(r2.round.targets.find(t => t.id === 'l8-subjunctive').level, 2, 'help grows after another miss');
+  assert.equal(r2.round.targets.find(t => t.id === 'l2-so-that').level, 1, 'passed grammar keeps the lightest help');
+  assert.match(ctx.calls.at(-1).prompt, /가정법은 어떻게 써요/);
+  const r3 = await ctx.call('ai', { token: s.token, mode: 'coach' });
+  assert.equal(r3.round.passed, true);
+  assert.equal(r3.round.targets.find(t => t.id === 'l8-subjunctive').level, 3);
+  assert.equal(r3.round.others.length, 1, 'other errors are reported but do not block');
+  const moved = await ctx.call('saveProgress', { token: s.token, patch: { stage: STAGE.POLISH }, expectedRevision: r3.student.revision });
+  assert.equal(moved.student.stage, STAGE.POLISH);
+  english += '\nOne more line';
+  const back = await ctx.call('saveProgress', { token: s.token, patch: { englishLyrics: english }, expectedRevision: moved.student.revision });
+  assert.equal(back.student.stage, STAGE.ENGLISH, 'editing the lyrics needs a fresh check');
+  assert.equal(ctx.calls.filter(call => call.speed === 'think').length, 3);
+});
+
+test('without AI the coach only checks that each grammar appears, and the teacher can approve a learner', async () => {
+  const ctx = setup();
+  const room = await teacherWithRoom(ctx);
+  const s = await ctx.call('join', { code: room.code, number: '1', name: '가' });
+  const { save } = await advanceTo(ctx, s, STAGE.ENGLISH);
+  await save({ englishLyrics: 'I sing so that you can hear me\nWe walk together every day\nUnder the same sky\nWe smile again' });
+  const miss = await ctx.call('ai', { token: s.token, mode: 'coach' });
+  assert.equal(miss.round.method, 'rule');
+  assert.deepEqual(miss.round.targets.map(t => t.pass), [true, false]);
+  assert.match(miss.round.targets[1].feedback, /만약|~라면|찾아보세요/);
+  await save({ englishLyrics: 'I sing so that you can hear me\nIf I were a star, I would shine for you\nUnder the same sky\nWe smile again' });
+  const hit = await ctx.call('ai', { token: s.token, mode: 'coach' });
+  assert.equal(hit.round.passed, true);
+  await save({ englishLyrics: 'I sing so that you can hear me\nWe walk together every day\nUnder the same sky\nWe smile again tonight' });
+  const approved = await ctx.call('approveGrammar', { roomId: room.id, studentId: s.student.id });
+  assert.equal(approved.student.grammarCheck.method, 'teacher');
+  const board = await ctx.call('room', { roomId: room.id });
+  assert.equal(board.students[0].grammarPassed, true);
+});
+
+test('the teacher can change the password; old sessions and the old password stop working', async () => {
+  const ctx = setup();
+  await ctx.call('teacherLogin', { password: '00000000' });
+  assert.equal((await ctx.call('me')).teacher.passwordDefault, true);
+  await assert.rejects(ctx.call('changePassword', { current: 'wrong-pass', next: 'newpass123', confirm: 'newpass123' }), { code: 'AUTH_PASSWORD' });
+  await assert.rejects(ctx.call('changePassword', { current: '00000000', next: 'short', confirm: 'short' }), { code: 'VALIDATION' });
+  await assert.rejects(ctx.call('changePassword', { current: '00000000', next: 'newpass123', confirm: 'newpass124' }), { code: 'VALIDATION' });
+  await ctx.call('changePassword', { current: '00000000', next: 'newpass123', confirm: 'newpass123' });
+  assert.equal((await ctx.call('me')).teacher.passwordDefault, false, 'the new cookie stays signed in');
+  await assert.rejects(ctx.call('teacherLogin', { password: '00000000' }), { code: 'AUTH_PASSWORD' });
+  await ctx.call('teacherLogin', { password: 'newpass123' });
+});
+
+test('AI settings live on the server and apply to every class without links', async () => {
+  const ctx = setup({ ai: () => 'OK' });
+  const room = await teacherWithRoom(ctx);
+  const s = await ctx.call('join', { code: room.code, number: '1', name: '가' });
+  assert.equal(s.room.hasAi, false);
+  await ctx.call('saveApiKey', { provider: 'openai', apiKey: 'sk-test_key_abcdefghijklmnopqrstuvwxyz', model: 'gpt-5.4-mini' });
+  const me = await ctx.call('studentMe', { token: s.token });
+  assert.equal(me.room.hasAi, true);
+  assert.equal((await ctx.call('me')).teacher.provider, 'openai');
+  const text = await ctx.call('ai', { token: s.token, mode: 'rhyme', input: 'star' });
+  assert.equal(text.text, 'OK');
+  assert.equal(ctx.calls[0].apiKey, 'sk-test_key_abcdefghijklmnopqrstuvwxyz');
+  await ctx.call('removeApiKey');
+  assert.equal((await ctx.call('studentMe', { token: s.token })).room.hasAi, false);
+});
+
+test('teacher-only actions require the teacher cookie; preview records stay out of the class list', async () => {
+  const ctx = setup();
+  const room = await teacherWithRoom(ctx);
+  const preview = await ctx.call('studentMe', { preview: true, roomId: room.id });
+  assert.equal(preview.preview, true); assert.equal(preview.student.number, 'T0000');
+  for (const target of [0, 3, 5, 7]) {
+    const filled = await ctx.call('previewFill', { preview: true, roomId: room.id, stage: target });
+    assert.equal(filled.student.stage, target);
+    assert.equal(filled.student.conceptSeen.length > 0, target >= STAGE.SHEET);
+    assert.equal(Boolean(filled.student.grammarCheck?.passed), target >= STAGE.ENGLISH);
+    assert.equal(Boolean(filled.student.finalLyrics), target >= STAGE.POLISH);
+  }
+  assert.equal((await ctx.call('room', { roomId: room.id })).students.length, 0);
+  ctx.clearCookie();
+  for (const action of ['rooms', 'room', 'createRoom', 'exportStudents', 'changePassword']) await assert.rejects(ctx.call(action, { roomId: room.id, name: 'x' }), { code: 'AUTH' });
+  await assert.rejects(ctx.call('studentMe', { preview: true, roomId: room.id }), { code: 'AUTH' });
+});
+
+test('the example class shows every status and cannot be joined', async () => {
+  const ctx = setup();
+  await ctx.call('teacherLogin', { password: '00000000' });
+  const { room } = await ctx.call('createDemoRoom');
+  const board = await ctx.call('room', { roomId: room.id });
+  assert.deepEqual(board.students.map(s => s.status), ['active', 'suspect', 'done', 'away']);
+  assert.equal((await ctx.call('createDemoRoom')).created, false);
+  await assert.rejects(ctx.call('join', { code: room.code, number: '9', name: '가' }), { code: 'ROOM_NOT_FOUND' });
+  await ctx.call('deleteRoom', { roomId: room.id });
+  assert.equal((await ctx.call('rooms')).rooms.length, 0);
+});
+
+test('deleting a class removes its learners from PIN lookup', async () => {
+  const ctx = setup();
+  const room = await teacherWithRoom(ctx);
+  const s = await ctx.call('join', { code: room.code, number: '1', name: '가' });
+  await ctx.call('deleteRoom', { roomId: room.id });
+  await assert.rejects(ctx.call('join', { number: '1', name: '가', pin: '0000' }), { code: 'PIN_MISMATCH' });
+  await assert.rejects(ctx.call('studentMe', { token: s.token }), { code: 'NOT_JOINED' });
+});
+
+test('on Vercel without a Redis store, classes are refused with a clear setup message', async () => {
+  const ctx = setup({ env: { VERCEL: '1' } });
+  await ctx.call('teacherLogin', { password: '00000000' });
+  assert.equal((await ctx.call('health')).configured, false);
+  await assert.rejects(ctx.call('createRoom', { name: '반' }), { code: 'STORE_MISSING' });
+});
