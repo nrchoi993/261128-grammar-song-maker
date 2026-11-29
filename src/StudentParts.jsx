@@ -52,12 +52,16 @@ export function Stepper({ stage, view, onSelect, busy, free }) {
   </nav>;
 }
 
+const guideKey = index => `gsm-guide-closed-${index}`;
+function guideClosed(index) { try { return sessionStorage.getItem(guideKey(index)) === '1'; } catch { return false; } }
+function rememberGuide(index, closed) { try { if (closed) sessionStorage.setItem(guideKey(index), '1'); else sessionStorage.removeItem(guideKey(index)); } catch { /* ignore */ } }
+
 export function StepGuide({ index, layout = 'side' }) {
   const guide = STEP_GUIDES[index];
   const ref = useRef(null);
   if (!guide) return null;
   return <aside className={`guide guide-${layout}`} aria-label="이번 단계 도움말">
-    <details open key={index} ref={ref}>
+    <details open={!guideClosed(index)} key={index} ref={ref} onToggle={event => rememberGuide(index, !event.currentTarget.open)}>
       <summary><span className="guide-icon" aria-hidden="true">💡</span><span>예시 보기 · 이번 단계에서 할 일</span><span className="guide-read">먼저 읽어 보세요</span></summary>
       <div className="guide-body">
         <p className="guide-goal">{guide.goal}</p>

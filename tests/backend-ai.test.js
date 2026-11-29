@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generate, validateRecommendations, promptFor, validateChat, validateCoach } from '../server/ai.js';
+import { generate, validateRecommendations, promptFor, validateChat, validateCoach, validatePolish } from '../server/ai.js';
 const units = ['g1','g2','g3','g4','g5','g6'].map(id=>({id,title:id,form:'form',points:['p']}));
 const ready = {theme:'친구와 꿈',koreanLyrics:'함께 걸어가요',englishLyrics:'If I were a star\nI would shine for you',selectedGrammar:['g1','g2','g3']};
 
@@ -164,4 +164,14 @@ test('fast Gemini calls use minimal thinking and fall back once when a model rej
     assert.equal(bodies[0].generationConfig.thinkingConfig.thinkingLevel, 'minimal');
     assert.equal(bodies[1].generationConfig.thinkingConfig, undefined);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('chat mode changes the voice, and the coach treats Korean names as nouns', () => {
+  const friend = promptFor('chat', { ...ready, chat: [], chatMode: 'friend' }, '친구', units).prompt;
+  const producer = promptFor('chat', { ...ready, chat: [], chatMode: 'producer' }, '친구', units).prompt;
+  assert.match(friend, /반말/); assert.match(producer, /프로듀서/);
+  assert.match(friend, /뻔한 칭찬으로 시작하지 않는다/);
+  assert.match(promptFor('coach', ready, '', units).prompt, /한글 단어 규칙/);
+  assert.deepEqual(validatePolish('{"versions":[{"label":"A","lyrics":"[Verse 1]\\n하나 둘 셋","note":"n"}]}'), [{ label: 'A', lyrics: '[Verse 1]\n하나 둘 셋', note: 'n' }]);
+  assert.throws(() => validatePolish('{"versions":[]}'), error => error.code === 'AI_FORMAT');
 });

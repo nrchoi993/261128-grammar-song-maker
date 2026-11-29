@@ -103,13 +103,6 @@ export function ProgressImageDialog({ student, room, units, initialStep, free, o
     return () => { window.removeEventListener('keydown', key); document.body.style.overflow = overflow; previous?.focus?.(); };
   }, [onClose]);
 
-  const file = image ? new File([image.blob], fileName, { type: 'image/png' }) : null;
-  const canShare = Boolean(file && navigator.canShare?.({ files: [file] }));
-  async function share() {
-    try { await navigator.share({ files: [file], title: `${STAGES[step]} 참여 인증` }); }
-    catch (caught) { if (caught?.name !== 'AbortError') notify('공유하지 못했어요. ‘이미지 저장’을 눌러 주세요.', 'error'); }
-  }
-
   return <div className="dialog-overlay" onClick={onClose}>
     <section ref={dialogRef} className="dialog image-dialog" role="dialog" aria-modal="true" aria-labelledby="image-title" onClick={event => event.stopPropagation()}>
       <div className="section-heading"><div><span className="eyebrow">PADLET · 참여 인증</span><h2 id="image-title">단계 참여 이미지</h2></div><button type="button" className="btn ghost small" onClick={onClose}>닫기</button></div>
@@ -117,9 +110,8 @@ export function ProgressImageDialog({ student, room, units, initialStep, free, o
       <div className="image-preview" aria-live="polite">{image ? <img src={image.url} alt={`${STAGES[step]} 참여 인증 이미지 미리보기`} /> : error ? <p className="notice error">{error}</p> : <div className="loading-state"><span className="spinner" aria-hidden="true" />이미지를 만드는 중…</div>}</div>
       <div className="image-actions">
         <button type="button" className="btn primary lg" disabled={!image} onClick={() => { downloadBlob(image.blob, fileName); notify('이미지를 저장했어요. 패들렛의 + 버튼에서 첨부하세요.', 'success'); }}>⬇ 이미지 저장</button>
-        {canShare && <button type="button" className="btn lg" onClick={share}>📤 공유하기 (패들렛 앱 등)</button>}
       </div>
-      <ol className="padlet-steps"><li>이미지 저장(또는 공유하기)을 눌러요.</li><li>패들렛에서 <b>+</b> → <b>업로드</b>로 저장한 이미지를 올려요.</li><li>휴대전화에서는 미리보기 이미지를 길게 눌러 사진에 저장할 수도 있어요.</li></ol>
+      <ol className="padlet-steps"><li><b>이미지 저장</b>을 눌러요.</li><li>패들렛에서 <b>+</b> → <b>업로드</b>로 저장한 이미지를 올려요.</li><li>휴대전화에서는 미리보기 이미지를 길게 눌러 사진에 저장할 수도 있어요.</li></ol>
       {createPortal(<div className="card-stage" aria-hidden="true"><ProgressCard step={step} student={student} room={room} units={units} cardRef={cardRef} /></div>, document.body)}
     </section>
   </div>;

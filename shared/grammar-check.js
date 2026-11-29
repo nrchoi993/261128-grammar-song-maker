@@ -58,16 +58,23 @@ export const RULES = {
   'l8-subjunctive': /\bif\s+[a-z]+\s+(?:were|had|was|did|could|knew|[a-z]+ed)\b[\s\S]{0,80}?\b(?:would|could|might)\b|\b(?:would|could|might)\b[^\n]{0,60}\bif\s+[a-z]+\s+(?:were|had|knew|[a-z]+ed)\b/i,
 };
 
+/** Korean words in English lyrics (names, places, 별명) count as ordinary English words. */
+export function maskHangul(text) {
+  return String(text || '').replace(/[가-힣ㄱ-ㅎㅏ-ㅣ]+/g, 'kname');
+}
+
 /** Rule check used without AI: finds the line that seems to use each grammar. */
 export function ruleCheck(text, ids) {
-  const normalized = normalizeLyrics(text);
+  const original = normalizeLyrics(text).split('\n');
+  const normalized = maskHangul(normalizeLyrics(text));
   const lines = normalized.split('\n');
   return ids.map(id => {
     const rule = RULES[id];
     let line = '';
     if (rule) {
-      line = lines.find(item => rule.test(item)) || '';
-      if (!line && rule.test(normalized)) line = lines.find((item, index) => rule.test(`${item}\n${lines[index + 1] || ''}`)) || '';
+      let index = lines.findIndex(item => rule.test(item));
+      if (index < 0 && rule.test(normalized)) index = lines.findIndex((item, i) => rule.test(`${item}\n${lines[i + 1] || ''}`));
+      line = index >= 0 ? original[index] : '';
     }
     return { id, used: Boolean(line), line };
   });

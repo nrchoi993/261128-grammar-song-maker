@@ -4,7 +4,7 @@ import { PRESENCE } from '../shared/presence.js';
 
 const ACTIVITY = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input', 'scroll'];
 const BLUR_GRACE_MS = 4000;     // file pickers, share sheets and permission prompts briefly blur the window
-const RETURN_NOTICE_MS = 5000;  // shorter trips are not mentioned to the learner
+const RETURN_NOTICE_MS = PRESENCE.AWAY_MIN_MS;  // trips under 30 seconds are not mentioned to the learner
 
 /**
  * @param {{enabled:boolean, send:(state:string, opts?:object)=>Promise<any>, onReturn?:(info:{ms:number, reason:string})=>void}} options
@@ -32,7 +32,7 @@ export function usePresence({ enabled, send, onReturn }) {
       stateRef.current = next; sinceRef.current = now; setState(next);
       document.title = next === 'hidden' ? '⚠️ 수업 화면으로 돌아와 주세요' : originalTitle;
       report(next, opts);
-      if (next === 'active' && previous !== 'active' && away >= RETURN_NOTICE_MS) returnRef.current?.({ ms: away, reason: previous });
+      if (next === 'active' && previous === 'hidden' && away >= RETURN_NOTICE_MS) returnRef.current?.({ ms: away, reason: previous });
     };
     const activity = () => {
       lastInputRef.current = Date.now();

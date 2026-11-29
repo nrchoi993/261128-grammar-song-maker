@@ -26,4 +26,4 @@ for(const file of ['api/index.js','server/app.js','server/core.js','server/store
   assert.equal(result.status,0,`${file}: ${result.stderr}`);
 }
 for(const file of ['.env.example','README.md','배포_설정_안내.md','가상반_체험_안내.md','검증_기록.md','content/sources.md']) assert.ok(existsSync(file),`${file} 누락`);
-console.log(`프로젝트 구조 검사 통과 · 문법 ${units.length}개 / 개념 카드 ${units.length*6}장 / 객관식 퀴즈 ${units.reduce((n,u)=>n+u.quiz.length,0)}문항 / 종이 활동지 정답 ${units.reduce((n,u)=>n+u.worksheet.items.length,0)}개`);
+console.log(`프로젝트 구조 검사 통과 · 문법 ${units.length}개 / 개념 카드 ${units.reduce((n,u)=>n+6+u.concept.notes.length,0)}장 (학습지 정리 ${units.reduce((n,u)=>n+u.concept.notes.length,0)}장 포함) / 객관식 퀴즈 ${units.reduce((n,u)=>n+u.quiz.length,0)}문항 / 종이 활동지 정답 ${units.reduce((n,u)=>n+u.worksheet.items.length,0)}개`);

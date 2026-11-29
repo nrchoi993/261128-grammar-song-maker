@@ -1,10 +1,10 @@
 // All server actions behind POST /api.
 // Classes and learner records live in the shared class store (Upstash Redis on Vercel),
 // so a learner can come back on any device and the teacher sees live participation.
-import { randomUUID, randomInt, createHash } from 'node:crypto';
+import { randomUUID, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { AppError, textField, sanitizeCurriculum, sanitizeProgress, progressRevision, studentSummary, publicStudent, lyricReady, permittedStage } from './core.js';
-import { PROVIDERS, generate, promptFor, validateRecommendations, validateProvider, defaultModelFor, validateChat, validateCoach } from './ai.js';
+import { PROVIDERS, generate, promptFor, validateRecommendations, validateProvider, defaultModelFor, validateChat, validateCoach, validatePolish } from './ai.js';
 import { appSecret, passwordMatches, hashPassword, createTeacherSession, requireTeacher, teacherCookie, assertSameOrigin, createMemoryLimiter, createStudentToken, readStudentToken } from './password-auth.js';
 import { createAiTicket, readAiTicket, aiCredential } from './ai-ticket.js';
 import { storeFromEnv, db as makeDb } from './store.js';
@@ -16,19 +16,16 @@ import { lyricsHash, helpLevel, ruleCheck, MAX_COACH_ROUNDS } from '../shared/gr
 import { previewSample } from '../shared/sample.js';
 
 const K = {
-  auth: 'gsm4:auth', settings: 'gsm4:settings', rooms: 'gsm4:rooms', demo: 'gsm4:demo-room', who: 'gsm4:who',
+  auth: 'gsm4:auth', settings: 'gsm4:settings', rooms: 'gsm4:rooms', demo: 'gsm4:demo-room',
   code: code => `gsm4:code:${code}`,
   sum: rid => `gsm4:r:${rid}:sum`, pre: rid => `gsm4:r:${rid}:pre`, ids: rid => `gsm4:r:${rid}:ids`, ev: rid => `gsm4:r:${rid}:ev`,
   stu: sid => `gsm4:s:${sid}`, pv: rid => `gsm4:pv:${rid}`,
 };
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export const DEFAULT_PIN = '0000';
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 const NUMBER = /^[0-9A-Za-z가-힣_-]+$/;
 const EVENTS_KEPT = 80;
 const normName = value => String(value || '').normalize('NFC').replace(/\s+/g, ' ').trim();
-export const pinHash = (sid, pin) => createHash('sha256').update(`gsm-pin:${sid}:${pin}`).digest('base64url');
-const whoField = (number, name) => `${number}|${normName(name)}`;
 const sameSummary = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function loadCurriculum() {
@@ -65,30 +62,17 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
 
   function newStudent({ sid, rid, number, name, t }) {
     return {
-      id: sid, roomId: rid, number, name, pinHash: pinHash(sid, DEFAULT_PIN), pinChanged: false,
-      revision: 0, stage: 0, theme: '', themeAuto: false, chat: [], chatOptions: [], koreanLyrics: '', selectedGrammar: [], recommendations: [],
+      id: sid, roomId: rid, number, name,
+      revision: 0, stage: 0, theme: '', themeAuto: false, chatMode: '', chat: [], chatOptions: [], koreanLyrics: '', selectedGrammar: [], recommendations: [],
       conceptSeen: [], quizResults: {}, englishLyrics: '', coach: [], grammarCheck: null,
       musicStyle: '', songTitle: '', finalLyrics: '', sunoUrl: '', createdAt: t, updatedAt: t, lastSeenAt: t,
     };
   }
 
-  /** Who-index lets a learner resume with number + name + PIN without the class code. */
-  async function whoAdd(number, name, entry) {
-    const field = whoField(number, name);
-    const list = (await S.hgetJSON(K.who, field)) || [];
-    if (!list.some(item => item.sid === entry.sid)) list.push(entry);
-    await S.one(['HSET', K.who, field, JSON.stringify(list.slice(-20))]);
-  }
-  async function whoRemove(number, name, sid) {
-    const field = whoField(number, name);
-    const list = ((await S.hgetJSON(K.who, field)) || []).filter(item => item.sid !== sid);
-    await S.one(list.length ? ['HSET', K.who, field, JSON.stringify(list)] : ['HDEL', K.who, field]);
-  }
-
   /** Presence write (and the event when the state changes). Skips the write when nothing new happened recently. */
   function presenceCommands(rid, sid, previous, state, t, { force = false } = {}) {
     const { presence, event } = nextPresence(previous, state, t);
-    if (!force && !event && previous && t - (previous.at || 0) < 15000) return { commands: [], presence: previous };
+    if (!force && !event && previous && previous.state === state && t - (previous.at || 0) < 15000) return { commands: [], presence: previous };
     const commands = [['HSET', K.pre(rid), sid, JSON.stringify(presence)]];
     if (event) commands.push(['LPUSH', K.ev(rid), JSON.stringify({ ...event, sid })], ['LTRIM', K.ev(rid), 0, EVENTS_KEPT - 1]);
     return { commands, presence };
@@ -169,20 +153,9 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
         ['HSET', K.sum(room.id), sid, JSON.stringify(studentSummary(student))],
         ...presenceCommands(room.id, sid, null, 'active', t).commands,
       ]);
-      await whoAdd(number, name, { rid: room.id, sid });
       return session(student, room, settings, t, { created: true });
     }
-    const pin = String(body.pin ?? '');
-    if (!/^\d{4}$/.test(pin)) throw new AppError('VALIDATION', '처음이라면 참여 코드를, 이어서 한다면 식별 번호 4자리를 입력해 주세요.');
-    limit(`pin:${ipOf(req)}:${number}`, 15, 10 * 60000, t);
-    const entries = (await S.hgetJSON(K.who, whoField(number, name))) || [];
-    const records = entries.length ? (await S.one(['MGET', ...entries.map(entry => K.stu(entry.sid))])).map(S.parse) : [];
-    const match = records.filter(record => record && record.pinHash === pinHash(record.id, pin)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
-    const room = match && await getRoom(match.roomId);
-    if (!match || !room) throw new AppError('PIN_MISMATCH', '학번·이름·식별 번호가 맞는 작업실을 찾지 못했어요. 처음이라면 참여 코드로 시작해 주세요.', 404);
-    const previous = await S.hgetJSON(K.pre(room.id), match.id);
-    await S.exec(presenceCommands(room.id, match.id, previous, 'active', t, { force: true }).commands);
-    return session(match, room, settings, t, { resumed: true });
+    throw new AppError('VALIDATION', '선생님이 알려 준 참여 코드를 입력해 주세요.');
   }
 
   // ---------- AI ----------
@@ -211,6 +184,7 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
       await persist(ctx, student, updated, t, state);
       return { student: publicStudent(updated), reply: parsed.reply, options: parsed.options, themeFilled };
     }
+    if (mode === 'polish') return { versions: validatePolish(response.text) };
     if (mode === 'recommend') {
       const recommendations = validateRecommendations(response.text, content());
       const updated = { ...student, recommendations, updatedAt: t, revision: (student.revision || 0) + 1 };
@@ -290,15 +264,6 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
       await persist(ctx, student, updated, t, stateOf(body.state));
       return { student: publicStudent(updated) };
     }
-    if (action === 'changePin') {
-      if (ctx.preview) throw new AppError('FORBIDDEN', '교사 미리보기에서는 식별 번호를 바꾸지 않아요.', 403);
-      const next = String(body.next ?? '');
-      if (!/^\d{4}$/.test(next)) throw new AppError('VALIDATION', '식별 번호는 숫자 4자리로 정해 주세요.');
-      if (student.pinHash !== pinHash(student.id, String(body.current ?? ''))) throw new AppError('PIN_MISMATCH', '지금 쓰는 식별 번호가 맞지 않아요. 처음 번호는 0000이에요.', 403);
-      const updated = { ...student, pinHash: pinHash(student.id, next), pinChanged: next !== DEFAULT_PIN, updatedAt: t };
-      await persist(ctx, student, updated, t);
-      return { student: publicStudent(updated) };
-    }
     if (['submitQuiz', 'quizAnswers', 'worksheetAnswers'].includes(action)) {
       const unit = findSelectedUnit(content(), student, body.grammarId);
       if (action === 'submitQuiz') {
@@ -372,7 +337,6 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
     const commands = [];
     for (const summary of summaries) commands.push(['DEL', K.stu(summary.id)]);
     if (commands.length) await S.exec(commands);
-    if (!room.isDemo) for (const summary of summaries) await whoRemove(summary.number, summary.name, summary.id);
   }
   async function saveStudentFromTeacher(room, before, updated) {
     const commands = [['SET', K.stu(updated.id), JSON.stringify(updated)]];
@@ -494,11 +458,6 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
       const events = (Array.isArray(rawEvents) ? rawEvents : []).map(S.parse).filter(event => event?.sid === student.id).slice(0, 20);
       return { student: publicStudent(student), presence, status: status.status, reason: status.reason, events, serverTime: t };
     }
-    if (action === 'resetPin') {
-      const updated = { ...student, pinHash: pinHash(student.id, DEFAULT_PIN), pinChanged: false, updatedAt: t };
-      await saveStudentFromTeacher(room, student, updated);
-      return { student: publicStudent(updated), message: `${student.name} 학생의 식별 번호를 0000으로 되돌렸어요.` };
-    }
     if (action === 'approveGrammar') {
       if (!lyricReady(student.englishLyrics || '') || (student.selectedGrammar || []).length < MIN_GRAMMAR) throw new AppError('PREREQUISITE', '영어 가사와 문법 선택이 끝난 학생만 점검 통과 처리할 수 있어요.');
       const updated = { ...student, grammarCheck: { hash: lyricsHash(student.englishLyrics), ids: [...student.selectedGrammar], passed: true, method: 'teacher', at: t }, updatedAt: t };
@@ -514,8 +473,8 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
     throw new AppError('UNKNOWN_ACTION', '지원하지 않는 서버 기능입니다.', 404);
   }
 
-  const TEACHER_ACTIONS = new Set(['me', 'changePassword', 'providers', 'saveApiKey', 'removeApiKey', 'testApi', 'rooms', 'createRoom', 'createDemoRoom', 'room', 'toggleRoom', 'renameRoom', 'deleteRoom', 'exportStudents', 'clearEvents', 'studentDetail', 'resetPin', 'approveGrammar', 'removeStudent']);
-  const LEARNER_ACTIONS = new Set(['heartbeat', 'studentMe', 'saveProgress', 'changePin', 'submitQuiz', 'quizAnswers', 'worksheetAnswers', 'ai', 'previewFill', 'previewReset']);
+  const TEACHER_ACTIONS = new Set(['me', 'changePassword', 'providers', 'saveApiKey', 'removeApiKey', 'testApi', 'rooms', 'createRoom', 'createDemoRoom', 'room', 'toggleRoom', 'renameRoom', 'deleteRoom', 'exportStudents', 'clearEvents', 'studentDetail', 'approveGrammar', 'removeStudent']);
+  const LEARNER_ACTIONS = new Set(['heartbeat', 'studentMe', 'saveProgress', 'submitQuiz', 'quizAnswers', 'worksheetAnswers', 'ai', 'previewFill', 'previewReset']);
 
   return async function dispatch(body, req, res) {
     const { action } = body, t = now();

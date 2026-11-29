@@ -56,7 +56,7 @@ test('teacher preview may jump to any stage without prerequisites', () => {
   assert.throws(() => sanitizeProgress(base, {stage: 6}, grammar));
 });
 test('learner patches cannot set identity, PIN, graded results or the grammar check', () => {
-  for (const field of ['number', 'name', 'roomId', 'quizResults', 'grammarCheck', 'coach', 'pinHash', 'revision']) {
+  for (const field of ['number', 'name', 'roomId', 'quizResults', 'grammarCheck', 'coach', 'revision']) {
     assert.throws(() => sanitizeProgress(ready, {[field]: 'x'}, grammar), error => error.code === 'VALIDATION');
   }
   const patch = sanitizeProgress(ready, {conceptSeen: ['l1-whether'], themeAuto: true, chatOptions: ['네', '아니요']}, grammar);
@@ -70,6 +70,9 @@ test('every grammar unit has infographic concept data and ten multiple-choice qu
     assert.ok(c.hook && c.formula.length >= 2 && c.formula.some(([, role]) => role === 'key'), `${unit.id} formula`);
     assert.ok(c.uses.length >= 3 && c.compare.items.length >= 2 && c.examples.length === 3 && c.traps.length === 2 && c.song, `${unit.id} slides`);
     for (const example of c.examples) for (const mark of example.hl) assert.ok(example.en.includes(mark), `${unit.id}: highlight “${mark}” is in “${example.en}”`);
+    assert.ok(c.notes.length >= 2 && c.notes.every(section => section.title && section.lines.length && section.lines.every(line => line.split('**').length % 2 === 1)), `${unit.id}: worksheet notes`);
+    const prompts = unit.quiz.map(question => question.prompt);
+    assert.equal(new Set(prompts).size, 10, `${unit.id}: no repeated quiz prompt`);
     assert.equal(unit.sheet, undefined, 'the paper worksheet is used offline');
     assert.equal(unit.quiz.length, 10);
     for (const question of unit.quiz) {
@@ -105,8 +108,8 @@ test('public curriculum hides quiz answers, worksheet keys and explanations', ()
 test('revisions, summaries and the learner view stay compact and private', () => {
   assert.equal(progressRevision({revision: 2}, 2), 3);
   assert.throws(() => progressRevision({revision: 2}, 1), error => error.code === 'PROGRESS_CONFLICT');
-  const summary = studentSummary({...ready, chat: [{role: 'user', content: 'long'}], englishLyrics, pinHash: 'secret', coach: [{}], grammarCheck: check(englishLyrics)});
-  assert.equal(summary.chat, undefined); assert.equal(summary.englishLyrics, undefined); assert.equal(summary.pinHash, undefined);
+  const summary = studentSummary({...ready, chat: [{role: 'user', content: 'long'}], englishLyrics, coach: [{}], grammarCheck: check(englishLyrics)});
+  assert.equal(summary.chat, undefined); assert.equal(summary.englishLyrics, undefined);
   assert.equal(summary.grammarPassed, true); assert.equal(summary.coachRounds, 1);
-  assert.equal(publicStudent({...ready, pinHash: 'secret'}).pinHash, undefined);
+  assert.equal(publicStudent({...ready, pinHash: 'old'}).pinHash, undefined);
 });

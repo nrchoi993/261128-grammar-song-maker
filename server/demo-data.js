@@ -24,7 +24,7 @@ const themes = [
   '시험이 끝난 날 함께 걸은 친구에게 고마운 마음을 잔잔하게 전하기',
 ];
 /** [stage, presence state, seconds since that state began] */
-const SCENARIOS = [[STAGE.KOREAN, 'active', 20], [STAGE.ENGLISH, 'hidden', 25], [LAST_STAGE, 'active', 40], [STAGE.QUIZ, 'idle', 240]];
+const SCENARIOS = [[STAGE.KOREAN, 'active', 20], [STAGE.ENGLISH, 'hidden', 45], [LAST_STAGE, 'active', 40], [STAGE.QUIZ, 'idle', 240]];
 export const DEMO_COUNT = SCENARIOS.length;
 
 export function buildDemoStudent({ id, roomId = 'demo-room', index = 1, stage, now = Date.now() } = {}) {

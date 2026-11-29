@@ -10,7 +10,8 @@ test('status thresholds follow the documented rules', () => {
   const s = { stage: 2 };
   assert.equal(presenceStatus(s, null, T).status, 'offline');
   assert.equal(presenceStatus(s, { state: 'active', since: T - 9e5, at: T - 1000 }, T).status, 'active');
-  assert.equal(presenceStatus(s, { state: 'hidden', since: T - 10000, at: T - 10000 }, T).status, 'suspect');
+  assert.equal(presenceStatus(s, { state: 'hidden', since: T - 10000, at: T - 10000 }, T).status, 'active', 'under 30 seconds away is not flagged');
+  assert.equal(presenceStatus(s, { state: 'hidden', since: T - PRESENCE.AWAY_MIN_MS, at: T - 1000 }, T).status, 'suspect');
   assert.equal(presenceStatus(s, { state: 'hidden', since: T - PRESENCE.HIDDEN_AWAY_MS, at: T - 1000 }, T).status, 'away');
   assert.equal(presenceStatus(s, { state: 'idle', since: T - 60000, at: T - 1000 }, T).status, 'suspect');
   assert.equal(presenceStatus(s, { state: 'idle', since: T - PRESENCE.IDLE_AWAY_MS, at: T - 1000 }, T).status, 'away');
@@ -24,13 +25,16 @@ test('presence transitions count trips away and their length', () => {
   let { presence, event } = nextPresence(null, 'active', 0);
   assert.equal(event.type, 'join');
   ({ presence, event } = nextPresence(presence, 'hidden', 1000));
-  assert.equal(presence.away, 1); assert.equal(event.type, 'hidden');
-  ({ presence, event } = nextPresence(presence, 'idle', 5000));
-  assert.equal(presence.away, 1, 'hidden → idle is the same trip');
+  assert.equal(presence.away, 0); assert.equal(event, null);
   ({ presence, event } = nextPresence(presence, 'active', 9000));
-  assert.equal(event.type, 'back'); assert.equal(presence.awayMs, 8000);
-  ({ presence, event } = nextPresence(presence, 'active', 9500));
-  assert.equal(event, null); assert.equal(presence.at, 9500);
+  assert.equal(event, null, 'an 8-second trip is ignored'); assert.equal(presence.away, 0);
+  ({ presence, event } = nextPresence(presence, 'hidden', 10000));
+  ({ presence, event } = nextPresence(presence, 'idle', 20000));
+  assert.equal(event.type, 'idle');
+  ({ presence, event } = nextPresence(presence, 'active', 50000));
+  assert.equal(event.type, 'back'); assert.equal(presence.away, 1); assert.equal(presence.awayMs, 40000, 'hidden → idle → back is one trip');
+  ({ presence, event } = nextPresence(presence, 'active', 50500));
+  assert.equal(event, null); assert.equal(presence.at, 50500);
 });
 test('grammar check state follows the lyrics fingerprint and the selected set', () => {
   const lyrics = 'I sing so that you can hear\nline two\nline three\nline four';
@@ -47,6 +51,12 @@ test('help level rises with each missed round up to four', () => {
   assert.equal(helpLevel([miss], 'a'), 2);
   assert.equal(helpLevel([miss, miss, miss, miss, miss], 'a'), 4);
   assert.equal(helpLevel([miss, miss], 'b'), 1);
+});
+test('Korean words count as ordinary words in the rule check', () => {
+  const [cleft] = ruleCheck('It is 박지훈 that looks great in 왕사남\nline\nline\nline', ['l3-cleft']);
+  assert.equal(cleft.used, true); assert.match(cleft.line, /박지훈/);
+  const [forOf] = ruleCheck('It is kind of 민수 to help me', ['l8-for-of']);
+  assert.equal(forOf.used, true);
 });
 test('rule check recognises every unit’s own lyric example and rejects unrelated lines', () => {
   for (const unit of grammar) {

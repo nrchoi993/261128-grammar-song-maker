@@ -8,7 +8,7 @@ import { QUIZ_PASS } from '../shared/grading.js';
 import { grammarCheckState } from '../shared/grammar-check.js';
 import { ProgressImageDialog } from './ProgressImage.jsx';
 import { tidy, lyricLines, useWide, ErrorMessage, LengthMeter, StylePicker, Stepper, StepGuide, QuizForm, UnitTabs, useSelectedUnits } from './StudentParts.jsx';
-import { ConceptDeck, TopicPicker, TOPIC_QUESTIONS, CoachPanel, SunoLaunch, ReturnNotice, PinDialog } from './LearningParts.jsx';
+import { ConceptDeck, TopicPicker, TOPIC_QUESTIONS, CoachPanel, SunoLaunch, ReturnNotice, ChatModePicker, CHAT_MODE_OPTIONS, PolishCards, SunoMobileGuide } from './LearningParts.jsx';
 
 const timeLabel = value => value ? new Date(value).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '';
 const songText = student => `[Verse 1]\n${tidy(student.koreanLyrics)}\n\n[Verse 2]\n${tidy(student.englishLyrics)}`;
@@ -27,11 +27,9 @@ const CHECK_HINT = {
 };
 
 function JoinScreen({ initialCode, busy, error, onJoin, switching, onKeep }) {
-  const [mode, setMode] = useState('code');
   const [code, setCode] = useState(initialCode || '');
   const [number, setNumber] = useState('');
   const [name, setName] = useState('');
-  const [pin, setPin] = useState('');
   const [roomName, setRoomName] = useState('');
   useEffect(() => {
     if (code.length < 6) { setRoomName(''); return undefined; }
@@ -39,7 +37,7 @@ function JoinScreen({ initialCode, busy, error, onJoin, switching, onKeep }) {
     const timer = setTimeout(() => { remoteApi('joinInfo', { code }).then(data => { if (active) setRoomName(data.room?.name || ''); }).catch(() => { if (active) setRoomName(''); }); }, 300);
     return () => { active = false; clearTimeout(timer); };
   }, [code]);
-  const submit = event => { event.preventDefault(); onJoin(mode === 'code' ? { code: tidy(code), number: tidy(number), name: tidy(name) } : { number: tidy(number), name: tidy(name), pin }); };
+  const submit = event => { event.preventDefault(); onJoin({ code: tidy(code), number: tidy(number), name: tidy(name) }); };
   return <main className="student-shell join-shell">
     <div className="join-intro">
       <span className="eyebrow">MY WORDS, MY SONG</span>
@@ -50,13 +48,11 @@ function JoinScreen({ initialCode, busy, error, onJoin, switching, onKeep }) {
     <section className="card join-card">
       {switching && <div className="notice"><p>이 기기에는 <b>{switching.room?.name}</b> 작업실({switching.number} {switching.name})이 열려 있어요.</p><button type="button" className="btn small" onClick={onKeep}>지금 작업실로 계속하기 →</button></div>}
       <h2>나의 작사 작업실</h2>
-      <div className="segmented" role="tablist" aria-label="입장 방식"><button type="button" role="tab" aria-selected={mode === 'code'} className={`tab ${mode === 'code' ? 'active' : ''}`} onClick={() => setMode('code')}>참여 코드로 입장</button><button type="button" role="tab" aria-selected={mode === 'pin'} className={`tab ${mode === 'pin' ? 'active' : ''}`} onClick={() => setMode('pin')}>식별 번호로 이어하기</button></div>
       <form className="stack" onSubmit={submit}>
-        {mode === 'code' && <label className="field">참여 코드<input className="code-input" value={code} onChange={event => setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))} placeholder="예: K7P3QX" autoCapitalize="characters" autoComplete="off" spellCheck={false} required />{roomName ? <small className="success-text">🎵 {roomName}</small> : <small className="muted">선생님이 알려 준 6자리 코드예요. QR로 들어오면 자동으로 채워져요.</small>}</label>}
+        <label className="field">참여 코드<input className="code-input" value={code} onChange={event => setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))} placeholder="예: K7P3QX" autoCapitalize="characters" autoComplete="off" spellCheck={false} required />{roomName ? <small className="success-text">🎵 {roomName}</small> : <small className="muted">선생님이 알려 준 6자리 코드예요. QR로 들어오면 자동으로 채워져요.</small>}</label>
         <div className="form-grid"><label className="field">학번(반번호)<input inputMode="numeric" autoComplete="off" value={number} onChange={event => setNumber(event.target.value)} maxLength={20} placeholder="예: 30401" required /></label><label className="field">이름<input autoComplete="name" value={name} onChange={event => setName(event.target.value)} maxLength={30} placeholder="내 이름" required /></label></div>
-        {mode === 'pin' && <label className="field">식별 번호 (숫자 4자리)<input inputMode="numeric" autoComplete="off" maxLength={4} value={pin} onChange={event => setPin(event.target.value.replace(/\D/g, ''))} placeholder="0000" required /><small className="muted">바꾼 적이 없다면 <b>0000</b>이에요. 작업실의 🔑 버튼에서 바꿀 수 있어요.</small></label>}
-        <button className="btn primary full lg" disabled={busy}>{busy ? '작업실 여는 중…' : mode === 'code' ? '입장하기 →' : '이어서 하기 →'}</button>
-        <p className="small muted">{mode === 'code' ? '처음이면 새 작업실이 만들어지고, 전에 들어온 적이 있으면 그대로 이어서 해요. 같은 기기에서는 ‘나가기’ 전까지 자동으로 이어져요.' : '참여 코드 없이 학번·이름·식별 번호만으로 다른 기기에서도 이어서 할 수 있어요.'}</p>
+        <button className="btn primary full lg" disabled={busy}>{busy ? '작업실 여는 중…' : '입장하기 →'}</button>
+        <p className="small muted">처음이면 새 작업실이 만들어져요. 다른 기기나 브라우저에서도 <b>같은 참여 코드 · 학번 · 이름</b>으로 들어오면 하던 곳부터 이어서 해요.</p>
       </form>
       <ErrorMessage error={error} />
     </section>
@@ -94,7 +90,7 @@ export default function Student({ notify = () => {} }) {
   const [sunoDraft, setSunoDraft] = useState(null);
   const [conflicted, setConflicted] = useState(false);
   const [imageStep, setImageStep] = useState(null);
-  const [pinOpen, setPinOpen] = useState(false);
+  const [polish, setPolish] = useState(null);
   const [returnInfo, setReturnInfo] = useState(null);
   const conflictRef = useRef(false);
   const studentRef = useRef(null);
@@ -237,7 +233,12 @@ export default function Student({ notify = () => {} }) {
   async function advance(next) {
     await run('advance', async () => {
       const result = await save({ stage: next });
-      if (result) { goTo(result.student.stage); notify(`‘${STAGES[next - 1]}’ 단계 완료! 📸 버튼으로 참여 이미지를 저장할 수 있어요.`, 'success'); }
+      if (result) {
+        goTo(result.student.stage);
+        let hinted = false;
+        try { hinted = sessionStorage.getItem('gsm-photo-hint') === '1'; sessionStorage.setItem('gsm-photo-hint', '1'); } catch { /* ignore */ }
+        if (!hinted) notify(`‘${STAGES[next - 1]}’ 단계 완료! 단계마다 📸 버튼으로 참여 이미지를 저장할 수 있어요.`, 'success');
+      }
     });
   }
 
@@ -246,6 +247,7 @@ export default function Student({ notify = () => {} }) {
       await save();
       const data = await api('ai', { mode, state: presenceState(), ...(input ? { input } : {}) });
       if (mode === 'recommend') { setRecommendations(data.recommendations || []); if (data.student) installStudent(data.student); }
+      else if (mode === 'polish') setPolish({ versions: data.versions || [], applied: null, before: null });
       else setAiResult(previous => ({ ...previous, [mode]: data.text }));
       return data;
     });
@@ -268,12 +270,28 @@ export default function Student({ notify = () => {} }) {
     setPendingChat('');
   }
   async function restartChat() {
-    if (!window.confirm(`지금까지의 대화${student.themeAuto ? '와 대화로 채운 주제' : ''}를 지우고 처음부터 다시 이야기할까요?`)) return;
+    if (!window.confirm(`지금까지의 대화${student.themeAuto ? '와 대화로 채운 주제' : ''}를 지우고 처음부터 다시 이야기할까요? 대화 스타일도 다시 고를 수 있어요.`)) return;
     await run('restart', async () => {
-      await save({ chat: [], chatOptions: [], ...(student.themeAuto ? { theme: '', themeAuto: false } : {}) });
+      await save({ chat: [], chatOptions: [], chatMode: '', ...(student.themeAuto ? { theme: '', themeAuto: false } : {}) });
       setChatInput('');
-      notify('대화를 새로 시작해요. 소재를 다시 골라 보세요.', 'success');
+      notify('대화를 새로 시작해요. 대화 스타일과 소재를 다시 골라 보세요.', 'success');
     });
+  }
+  async function pickMode(chatMode) {
+    await run('mode', async () => { await save({ chatMode }); });
+  }
+  function applyPolish(index) {
+    const version = polish?.versions?.[index];
+    if (!version) return;
+    setPolish(previous => ({ ...previous, applied: index, before: previous.before ?? (student.finalLyrics || '') }));
+    edit({ finalLyrics: version.lyrics });
+    notify(`‘${version.label}’ 버전을 최종 가사에 넣었어요.`, 'success');
+  }
+  function undoPolish() {
+    if (polish?.before === null || polish?.before === undefined) return;
+    edit({ finalLyrics: polish.before });
+    setPolish(previous => ({ ...previous, applied: null, before: null }));
+    notify('바꾸기 전 가사로 되돌렸어요.', 'info');
   }
   function pickTopic(topic) {
     if (hasAi) { sendChat(`‘${topic.label}’에 대한 노래를 만들고 싶어요.`); return; }
@@ -310,16 +328,6 @@ export default function Student({ notify = () => {} }) {
       notify('가장 최근에 저장한 기록을 불러왔어요.', 'success');
     });
   }
-  async function changePin(current, next) {
-    setBusy('pin');
-    try {
-      await api('changePin', { current, next });
-      setPinOpen(false);
-      notify('식별 번호를 바꿨어요. 다른 기기에서는 학번·이름·새 번호로 이어서 해요.', 'success');
-    } catch (caught) { notify(caught.message || '식별 번호를 바꾸지 못했어요.', 'error'); }
-    finally { setBusy(''); }
-  }
-
   const markConceptSeen = useCallback(id => {
     const seen = studentRef.current?.conceptSeen || [];
     if (seen.includes(id)) return;
@@ -359,7 +367,7 @@ export default function Student({ notify = () => {} }) {
       const data = await api('previewFill', { stage: target });
       installStudent(data.student, data.room, { navigate: true });
       setView(target);
-      setQuizFeedback({}); setQuizKeys({}); setAiResult({}); setSunoDraft(null);
+      setQuizFeedback({}); setQuizKeys({}); setAiResult({}); setPolish(null); setSunoDraft(null);
       setQuizAnswers(data.quizKeys || {}); setConceptUnitId(''); setQuizUnitId('');
       notify(`${target + 1}. ${STAGES[target]}까지 예시로 채웠어요.${target < STAGES.length - 1 ? ' 이후 단계는 비워 두었어요.' : ''}`, 'success');
     });
@@ -385,6 +393,7 @@ export default function Student({ notify = () => {} }) {
   const sunoValid = !tidy(sunoValue) || SUNO.test(tidy(sunoValue));
   const guideLayout = wide && ![STAGE.SHEET, STAGE.QUIZ, STAGE.ENGLISH].includes(view) ? 'side' : 'top';
   const turns = (student.chat || []).filter(message => message.role === 'user').length;
+  const chatMode = CHAT_MODE_OPTIONS.find(mode => mode.id === student.chatMode) || CHAT_MODE_OPTIONS[1];
   const nextBlock = {
     [STAGE.THEME]: !tidy(student.theme) && '주제와 분위기를 한두 문장으로 적어 주세요.',
     [STAGE.KOREAN]: !koReady(student.koreanLyrics) && '한국어 가사를 4줄 이상, 40자 이상 써 주세요.',
@@ -427,7 +436,6 @@ export default function Student({ notify = () => {} }) {
       <div className={`save-pill ${saveStatus}`} role="status"><span className="status-dot" />{saveStatus === 'saving' ? '저장 중…' : saveStatus === 'unsaved' ? '저장 대기' : saveStatus === 'error' ? '저장 실패 · 연결 확인' : `자동 저장됨${savedAt ? ` · ${timeLabel(savedAt)}` : ''}`}</div>
       <div className="student-actions">
         <button type="button" className="btn small photo-mini" onClick={() => setImageStep(view)}>📸 참여 이미지</button>
-        {!preview && <button type="button" className="btn small ghost" onClick={() => setPinOpen(true)} title="다른 기기에서 이어 할 때 쓰는 번호">🔑 식별 번호</button>}
         <button type="button" className="btn small ghost" onClick={logout} disabled={!!busy}>{preview ? '미리보기 종료' : '나가기'}</button>
       </div>
     </header>
@@ -445,18 +453,18 @@ export default function Student({ notify = () => {} }) {
 
         {view === STAGE.THEME && <div className="stack">
           <p className="section-lead">어떤 이야기를 노래로 남기고 싶나요?</p>
-          {hasAi ? <div className="chat-box">
+          {hasAi && !student.chatMode ? <ChatModePicker onPick={pickMode} disabled={!!busy} /> : hasAi ? <div className="chat-box">
             <div className="chat-thread" aria-live="polite">
-              <div className="chat-bubble assistant"><small>작사 도우미</small><p>안녕하세요! 노래로 만들고 싶은 이야기를 함께 찾아봐요. 아래에서 소재를 하나 고르거나, 하고 싶은 이야기를 바로 적어도 좋아요.</p></div>
+              <div className="chat-bubble assistant"><small>{chatMode.icon} {chatMode.label}</small><p>{chatMode.hello}</p></div>
               {!(student.chat || []).length && !pendingChat && <TopicPicker onPick={pickTopic} disabled={!!busy} />}
-              {(student.chat || []).map((message, index) => <div key={index} className={`chat-bubble ${message.role === 'user' ? 'user' : 'assistant'}`}><small>{message.role === 'user' ? '나' : '작사 도우미'}</small><p className="pre-wrap">{message.content}</p></div>)}
+              {(student.chat || []).map((message, index) => <div key={index} className={`chat-bubble ${message.role === 'user' ? 'user' : 'assistant'}`}><small>{message.role === 'user' ? '나' : `${chatMode.icon} ${chatMode.label}`}</small><p className="pre-wrap">{message.content}</p></div>)}
               {pendingChat && <div className="chat-bubble user pending"><small>나</small><p className="pre-wrap">{pendingChat}</p></div>}
               {busy === 'chat' && <div className="chat-bubble assistant typing" role="status" aria-label="답을 쓰는 중"><span /><span /><span /></div>}
               {!busy && lastAssistant && (student.chatOptions || []).length > 0 && <div className="quick-replies" aria-label="눌러서 답하기">{student.chatOptions.map(option => <button type="button" key={option} className="quick-reply" onClick={() => sendChat(option)}>{option}</button>)}</div>}
               <span ref={chatEndRef} />
             </div>
             <form className="chat-composer" onSubmit={event => { event.preventDefault(); sendChat(chatInput); }}><label className="sr-only" htmlFor="theme-chat">도우미에게 할 말</label><input id="theme-chat" value={chatInput} onChange={event => setChatInput(event.target.value)} placeholder={turns ? '내 생각을 자유롭게 적어요' : '예: 졸업을 앞둔 우리 반에게 하고 싶은 말이 있어요'} maxLength={1000} disabled={!!busy} /><button className="btn primary" disabled={!!busy || !tidy(chatInput)}>보내기</button></form>
-            <div className="chat-meta"><div className="turn-meter" aria-label={`대화 ${Math.min(turns, THEME_AFTER_TURNS)}/${THEME_AFTER_TURNS}`}>{Array.from({ length: THEME_AFTER_TURNS }, (_, i) => <span key={i} className={i < turns ? 'on' : ''} />)}<small>{turns < THEME_AFTER_TURNS ? `${THEME_AFTER_TURNS}번 이야기하면 주제와 분위기를 정리해 줘요 (${turns}/${THEME_AFTER_TURNS})` : '대화로 주제를 정리했어요. 더 이야기하면 계속 다듬어져요.'}</small></div>{(student.chat || []).length > 0 && <button type="button" className="btn small ghost" onClick={restartChat} disabled={!!busy}>↺ 대화 다시 시작하기</button>}</div>
+            <div className="chat-meta"><div className="turn-meter" aria-label={`대화 ${Math.min(turns, THEME_AFTER_TURNS)}/${THEME_AFTER_TURNS}`}>{Array.from({ length: THEME_AFTER_TURNS }, (_, i) => <span key={i} className={i < turns ? 'on' : ''} />)}<small>{turns < THEME_AFTER_TURNS ? `${THEME_AFTER_TURNS}번 이야기하면 주제와 분위기를 정리해 줘요 (${turns}/${THEME_AFTER_TURNS})` : '대화로 주제를 정리했어요. 더 이야기하면 계속 다듬어져요.'}</small></div><button type="button" className="btn small ghost" onClick={restartChat} disabled={!!busy}>↺ 대화 다시 시작하기</button></div>
           </div>
           : <div className="stack"><div className="notice subtle">이 수업은 AI 도우미 없이 진행해요. 소재를 고르고 아래 질문에 답하듯 주제를 정리해 보세요.</div><TopicPicker onPick={pickTopic} disabled={!!busy} compact /><ul className="question-list">{TOPIC_QUESTIONS.map(question => <li key={question}>{question}</li>)}</ul></div>}
           <div ref={themeRef} className={`theme-field ${themeFlash ? 'flash' : ''}`}><label className="field emphasis">내 노래의 주제와 분위기{student.themeAuto && <span className="badge auto">✨ 대화로 채움 · 자유롭게 고쳐요</span>}<textarea rows="3" value={student.theme || ''} onChange={event => edit({ theme: event.target.value, themeAuto: false })} maxLength={500} placeholder="누구에게, 어떤 장면과 마음을, 어떤 분위기로 전하고 싶은지 한두 문장으로 정리해요." /></label></div>
@@ -530,7 +538,7 @@ export default function Student({ notify = () => {} }) {
           </section>
           <label className="field emphasis">노래 제목<input value={student.songTitle || ''} maxLength={100} onChange={event => edit({ songTitle: event.target.value })} placeholder="고른 분위기에 어울리는 제목을 붙여 주세요" /></label>
           <div className="row wrap"><button type="button" className="btn" disabled={!!busy} onClick={() => { if (!tidy(student.finalLyrics) || window.confirm('지금 편집 중인 최종 가사를 원본 1·2절로 바꿀까요?')) edit({ finalLyrics: songText(student) }); }}>내 1·2절 불러오기</button>{hasAi && <button type="button" className="btn" disabled={!!busy || !enReady(student.englishLyrics)} onClick={() => ai('polish')}>{busy === 'polish' ? '리듬을 살펴보는 중…' : '✨ 가사 다듬기 3가지 제안'}</button>}</div>
-          {aiResult.polish && <div className="ai-feedback"><span className="eyebrow">RHYTHM IDEAS</span><p className="pre-wrap">{aiResult.polish}</p><small className="muted">내 뜻이 유지되는지 살펴보고, 마음에 드는 부분만 직접 반영하세요.</small></div>}
+          {polish?.versions?.length > 0 && <PolishCards versions={polish.versions} current={student.finalLyrics} appliedIndex={polish.applied} canUndo={polish.before !== null && polish.before !== undefined} onApply={applyPolish} onUndo={undoPolish} />}
           <label className="field">최종 가사 · Lyrics<textarea className="lyric-editor tall" rows="16" value={student.finalLyrics || ''} maxLength={5000} onChange={event => edit({ finalLyrics: event.target.value })} placeholder={songText(student)} /><small className="muted">[Verse 1] 아래에 한국어, [Verse 2] 아래에 영어를 넣어요.</small></label>
           {hasAi && <details className="rhyme-tool"><summary>끝말이 고민될 때 · 라임 도우미</summary><div className="chat-composer"><label className="sr-only" htmlFor="rhyme-word">라임을 찾을 단어</label><input id="rhyme-word" value={rhymeWord} maxLength={100} onChange={event => setRhymeWord(event.target.value)} placeholder="한국어 또는 영어 단어" /><button type="button" className="btn" disabled={!!busy || !tidy(rhymeWord)} onClick={() => ai('rhyme', tidy(rhymeWord))}>라임 찾기</button></div>{aiResult.rhyme && <p className="pre-wrap">{aiResult.rhyme}</p>}</details>}
           {stepFooter(STAGE.SUBMIT, '점검하고 Suno로 노래 만들기 →')}
@@ -540,6 +548,7 @@ export default function Student({ notify = () => {} }) {
           <div className="submitted-hero"><span className="completion-mark" aria-hidden="true">♫</span><span className="eyebrow">MY GRAMMAR SONG</span><h2>{student.songTitle || '나의 노래'}</h2><p>마지막으로 점검하고, Suno에서 진짜 노래로 만들어요.</p></div>
           <ul className="final-checks">{checks.map(([label, ok]) => <li key={label} className={ok ? 'ok' : ''}><span aria-hidden="true">{ok ? '✓' : '!'}</span>{label}{!ok && <button type="button" className="text-button" onClick={() => goTo(label.includes('문법') ? STAGE.ENGLISH : STAGE.POLISH)}>고치러 가기</button>}</li>)}</ul>
           <SunoLaunch student={student} onCopy={copy} />
+          <SunoMobileGuide />
           <label className="field">완성한 노래 링크 · 선택<input type="url" inputMode="url" value={sunoValue} maxLength={500} onChange={event => { const value = event.target.value; setSunoDraft(value); if (!tidy(value) || SUNO.test(tidy(value))) edit({ sunoUrl: tidy(value) }); }} placeholder="https://suno.com/song/…" /><small className={sunoValid ? 'muted' : 'error-text'}>{sunoValid ? '링크를 붙여 넣으면 선생님 화면과 작품 이미지에 함께 담겨요.' : 'Suno의 /song/ 또는 /s/ 공유 링크를 끝까지 붙여 넣어 주세요.'}</small></label>
           {student.sunoUrl && <a className="btn" href={student.sunoUrl} target="_blank" rel="noreferrer">🎧 완성한 노래 듣기 ↗</a>}
           <div className="submit-box" data-no-export><h3>📸 작품 이미지로 제출하기</h3><ol><li><strong>작품 이미지 저장</strong>을 눌러 PNG를 받아요.</li><li>선생님이 안내한 곳(패들렛 등)에 이미지를 올려요.</li><li>작품 내용은 선생님 화면에도 자동으로 모여요.</li></ol><div className="row wrap"><button type="button" className="btn primary lg" onClick={() => setImageStep(STAGE.SUBMIT)}>📸 작품 이미지 저장</button><button type="button" className="btn ghost" onClick={() => copy(student.finalLyrics)}>가사 복사</button></div></div>
@@ -550,7 +559,6 @@ export default function Student({ notify = () => {} }) {
       {guideLayout === 'side' && <StepGuide index={view} layout="side" />}
     </div>
     {imageStep !== null && <ProgressImageDialog student={student} room={room} units={selected} initialStep={imageStep} free={preview} notify={notify} onClose={() => setImageStep(null)} />}
-    {pinOpen && <PinDialog busy={busy === 'pin'} onClose={() => setPinOpen(false)} onSave={changePin} />}
     {returnInfo && <ReturnNotice info={returnInfo} onClose={() => setReturnInfo(null)} />}
     <footer className="student-footer"><span>Grammar Song Maker</span><span>내가 쓰고, 배우고, 노래하는 영어</span></footer>
   </main>;
