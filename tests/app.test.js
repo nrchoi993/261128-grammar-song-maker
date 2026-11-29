@@ -251,7 +251,7 @@ test('Korean names inside English lyrics do not break the rule check, and polish
 
 test('polish returns three directions and retries once when the rhyme card has no rhyme', async () => {
   const flat = '[Verse 1]\n창밖엔 비가 와\n우산이 없네\n\n[Verse 2]\nI walk alone\nIf I were a star I would shine';
-  const rhymed = '[Verse 1]\n창밖엔 비가 내려\n우산 없이 걸어 내려\n너를 사랑해\n이제는 다 말해\n\n[Verse 2]\nI walk alone tonight\nUnder the city light\nIf I were a star I would shine';
+  const rhymed = '[Verse 1]\n창밖엔 비가 내려\n우산 없이 걸어 내려\n너를 사랑해\n이제는 다 말해\n\n[Verse 2]\nI walk alone tonight\nUnder the city light\nIf I were a star I would shine\n\n[Chorus]\nShine on tonight\nWe are the light';
   const ctx = setup({ env: { GEMINI_API_KEY: 'TESTKEY_abcdefghijklmnopqrstu' }, ai: (request, n) => JSON.stringify({ versions: [
     { type: 'rhyme', label: '라임', lyrics: n === 1 ? flat : rhymed, note: '끝소리', changes: [{ before: 'I walk alone', after: 'I walk alone tonight', why: 'light와 맞춤' }] },
     { type: 'rhythm', label: '박자', lyrics: rhymed.replace('너를', '너를 정말'), note: '', changes: [] },
@@ -261,13 +261,17 @@ test('polish returns three directions and retries once when the rhyme card has n
   const s = await ctx.call('join', { code: room.code, number: '1', name: '가' });
   const { save } = await advanceTo(ctx, s, STAGE.ENGLISH);
   await save({ englishLyrics: 'I sing so that you can hear me\nIf I were a star, I would shine\nline three here\nline four here' });
+  await assert.rejects(ctx.call('ai', { token: s.token, mode: 'polish' }), { code: 'PREREQUISITE' }, 'a chorus comes first');
+  await save({ chorus: 'Shine on tonight\nWe are the light', songParts: { intro: true, outro: 'yes' } });
   const result = await ctx.call('ai', { token: s.token, mode: 'polish' });
-  assert.equal(ctx.calls.length, 2, 'one retry');
+  assert.match(ctx.calls[0].prompt, /\[Intro\][\s\S]*\[Chorus\]\\nShine on tonight/);
+  assert.equal(ctx.calls.length, 2, 'one retry (the rejected call made no AI request)');
   assert.match(ctx.calls[1].prompt, /이전 결과의 문제/);
+  assert.match(ctx.calls[1].prompt, /\[Chorus\]에 끝소리가 맞는 줄 쌍이 없음/);
   assert.deepEqual(result.versions.map(v => v.type), ['rhyme', 'rhythm', 'words']);
-  assert.equal(result.versions[0].rhymeOk, true);
+  assert.equal(result.versions[0].rhymeOk, true, JSON.stringify(result.versions[0]));
   assert.equal(result.versions[0].changes[0].why, 'light와 맞춤');
-  assert.match(result.original, /^\[Verse 1\]/);
+  assert.match(result.original, /^\[Intro\]\n\n\[Verse 1\]/);
 });
 
 test('the teacher can change the password; old sessions and the old password stop working', async () => {

@@ -4,13 +4,14 @@
 import { randomUUID, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { AppError, textField, sanitizeCurriculum, sanitizeProgress, progressRevision, studentSummary, publicStudent, lyricReady, permittedStage } from './core.js';
-import { PROVIDERS, generate, promptFor, validateRecommendations, validateProvider, defaultModelFor, validateChat, validateLineCheck, validatePolish } from './ai.js';
+import { PROVIDERS, generate, promptFor, validateRecommendations, validateProvider, defaultModelFor, validateChat, validateLineCheck, validatePolish, validateChorus } from './ai.js';
 import { appSecret, passwordMatches, hashPassword, createTeacherSession, requireTeacher, teacherCookie, assertSameOrigin, createMemoryLimiter, createStudentToken, readStudentToken } from './password-auth.js';
 import { createAiTicket, readAiTicket, aiCredential } from './ai-ticket.js';
 import { storeFromEnv, db as makeDb } from './store.js';
 import { buildDemoClass, demoPresence } from './demo-data.js';
 import { checkQuiz, worksheetPracticeItems, findSelectedUnit, quizAnswerKey } from '../shared/learning.js';
 import { STAGE, LAST_STAGE, MIN_GRAMMAR, THEME_AFTER_TURNS, chatLimitOf, chatTurnsOf } from '../shared/stages.js';
+import { buildSong } from '../shared/song.js';
 import { presenceStatus, nextPresence } from '../shared/presence.js';
 import { lyricsHash, helpLevel, MAX_COACH_ROUNDS, RULES, maskHangul, normalizeLyrics } from '../shared/grammar-check.js';
 import { previewSample } from '../shared/sample.js';
@@ -161,11 +162,11 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
   // ---------- AI ----------
   async function runAi(ctx, body, req, t) {
     const mode = body.mode;
-    if (!['chat', 'recommend', 'coach', 'ask', 'polish', 'rhyme'].includes(mode)) throw new AppError('VALIDATION', 'AI 기능을 확인해 주세요.');
+    if (!['chat', 'recommend', 'coach', 'ask', 'polish', 'rhyme', 'chorus'].includes(mode)) throw new AppError('VALIDATION', 'AI 기능을 확인해 주세요.');
     limit(`ai:${ipOf(req)}`, 240, 60000, t);
     limit(`ai-student:${ctx.key}`, 50, 10 * 60000, t);
     const student = ctx.student;
-    if (['coach', 'ask', 'polish'].includes(mode) && (student.selectedGrammar || []).length < MIN_GRAMMAR) throw new AppError('PREREQUISITE', `먼저 문법을 ${MIN_GRAMMAR}가지 이상 선택해 주세요.`);
+    if (['coach', 'ask', 'polish', 'chorus'].includes(mode) && (student.selectedGrammar || []).length < MIN_GRAMMAR) throw new AppError('PREREQUISITE', `먼저 문법을 ${MIN_GRAMMAR}가지 이상 선택해 주세요.`);
     const state = stateOf(body.state);
     if (mode === 'coach') return coach(ctx, body, t, state);
     const credential = credentialFrom(ctx.settings, t);
@@ -189,6 +190,7 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
       await persist(ctx, student, updated, t, state);
       return { student: publicStudent(updated), reply: parsed.reply, options: updated.chatOptions, themeFilled, atLimit };
     }
+    if (mode === 'chorus') return { options: validateChorus(response.text) };
     if (mode === 'recommend') {
       const recommendations = validateRecommendations(response.text, content());
       const updated = { ...student, recommendations, updatedAt: t, revision: (student.revision || 0) + 1 };
@@ -202,7 +204,7 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
   async function polish(ctx, credential) {
     const student = ctx.student;
     const started = Date.now();
-    const original = `[Verse 1]\n${String(student.koreanLyrics || '').trim()}\n\n[Verse 2]\n${String(student.englishLyrics || '').trim()}`;
+    const original = buildSong(student);
     const grammar = content().filter(unit => student.selectedGrammar.includes(unit.id)).map(unit => ({ title: unit.title, rule: RULES[unit.id] }));
     const ask = async fix => validatePolish((await generateFn({ ...credential, ...promptFor('polish', student, '', content(), { fix }) })).text, { original, grammar });
     let result = await ask();
@@ -355,7 +357,8 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
         englishLyrics, coach: [], lineChecks: {}, lineQuestions: [], grammarCheck: englishLyrics ? { hash: lyricsHash(englishLyrics), ids, passed: true, method: 'sample', at: t } : null,
         songTitle: has(STAGE.POLISH) ? (student.songTitle || sample.songTitle) : '',
         musicStyle: has(STAGE.POLISH) ? (student.musicStyle || sample.musicStyle) : '',
-        finalLyrics: has(STAGE.POLISH) ? (student.finalLyrics || `[Verse 1]\n${koreanLyrics}\n\n[Verse 2]\n${englishLyrics}`) : '',
+        chorus: has(STAGE.POLISH) ? (student.chorus || sample.chorus) : '', bridge: '', songParts: { intro: false, outro: false },
+        finalLyrics: has(STAGE.POLISH) ? (student.finalLyrics || buildSong({ koreanLyrics, englishLyrics, chorus: student.chorus || sample.chorus })) : '',
         sunoUrl: '', revision: (student.revision || 0) + 1, updatedAt: t,
       };
       await persist(ctx, student, updated, t);

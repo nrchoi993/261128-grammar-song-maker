@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generate, validateRecommendations, promptFor, validateChat, validateLineCheck, validatePolish } from '../server/ai.js';
 const units = ['g1','g2','g3','g4','g5','g6'].map(id=>({id,title:id,form:'form',points:['p']}));
-const ready = {theme:'친구와 꿈',koreanLyrics:'함께 걸어가요',englishLyrics:'If I were a star\nI would shine for you',selectedGrammar:['g1','g2','g3']};
+const ready = {theme:'친구와 꿈',koreanLyrics:'함께 걸어가요',englishLyrics:'If I were a star\nI would shine for you',selectedGrammar:['g1','g2','g3'],chorus:'Shine on tonight\nWe are the light'};
 
 
 test('malformed recommendation objects produce AI_FORMAT, not a database error', () => {

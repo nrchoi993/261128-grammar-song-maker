@@ -137,7 +137,8 @@ export function analyzeLyrics(text) {
 export function rhymeCoverage(text) {
   const { sections } = analyzeLyrics(text);
   const verse = n => Object.entries(sections).some(([name, count]) => count > 0 && new RegExp(`verse\\s*${n}\\b`, 'i').test(name));
-  return { verse1: verse(1), verse2: verse(2), sections };
+  const chorus = Object.entries(sections).some(([name, count]) => count > 0 && /chorus/i.test(name));
+  return { verse1: verse(1), verse2: verse(2), chorus, sections };
 }
 
 /** Lines of `next` that are not in `previous` (normalised), i.e. what the suggestion changed. */

@@ -13,7 +13,7 @@ export const STYLE_GROUPS = [
     { value: 'R&B', ko: 'R&B', desc: '부드러운 그루브와 리듬감 있는 보컬' },
     { value: 'city pop', ko: '시티팝', desc: '80년대 도시 밤 느낌의 세련된 팝' },
     { value: 'hip hop', ko: '힙합', desc: '비트 위에 리듬감 있는 랩' },
-    { value: 'lo-fi hip hop', ko: '로파이', desc: '잔잔한 잡음이 섞인 편안한 공부 음악 비트' },
+    { value: 'lo-fi hip hop', ko: '로파이', desc: '잡음이 살짝 섞인 편안한 비트 · chill과 잘 어울려요' },
     { value: 'acoustic folk', ko: '어쿠스틱 포크', desc: '통기타 중심의 이야기하는 노래' },
     { value: 'pop rock', ko: '팝 록', desc: '밴드 사운드의 시원한 록' },
     { value: 'pop punk', ko: '팝 펑크', desc: '빠르고 신나는 학창 시절 록' },
@@ -23,6 +23,8 @@ export const STYLE_GROUPS = [
     { value: 'musical theater', ko: '뮤지컬', desc: '이야기를 들려주는 뮤지컬 넘버' },
     { value: 'cinematic', ko: '영화 음악', desc: '오케스트라의 웅장한 영화 음악' },
     { value: 'afrobeats', ko: '아프로비츠', desc: '통통 튀는 리듬의 아프리카 팝' },
+    { value: 'rock', ko: '록', desc: '강렬한 일렉 기타와 드럼' },
+    { value: '80s pop', ko: '80년대 팝', desc: '신시사이저가 돋보이는 레트로 팝' },
   ] },
   { id: 'mood', label: '분위기', hint: '최대 2개', max: 2, items: [
     { value: 'hopeful', ko: '희망찬', desc: '앞으로 나아가는 밝은 느낌' },
@@ -35,8 +37,12 @@ export const STYLE_GROUPS = [
     { value: 'nostalgic', ko: '그리운', desc: '추억을 부르는 아련한 느낌' },
     { value: 'bittersweet', ko: '아련한', desc: '기쁨과 슬픔이 섞인 졸업식 같은 느낌' },
     { value: 'emotional', ko: '감성적인', desc: '마음이 뭉클해지는 느낌' },
-    { value: 'epic', ko: '웅장한', desc: '서사시처럼 크고 벅찬 느낌' },
+    { value: 'epic', ko: '웅장한', desc: '서사시처럼 크고 벅찬 느낌 · 영화 음악과 잘 어울려요' },
     { value: 'confident', ko: '당당한', desc: '자신감 넘치는 느낌' },
+    { value: 'happy', ko: '행복한', desc: '밝고 긍정적인 분위기' },
+    { value: 'chill', ko: '편안한', desc: '여유롭고 긴장이 풀리는 느낌 · 로파이와 잘 어울려요' },
+    { value: 'sad', ko: '슬픈', desc: '직설적으로 슬픈 멜로디 · 발라드와 잘 어울려요' },
+    { value: 'melancholy', ko: '쓸쓸한', desc: '조금 우울하고 서정적인 슬픔' },
   ] },
   { id: 'instrument', label: '악기', hint: '최대 3개', max: 3, items: [
     { value: 'piano', ko: '피아노', desc: '피아노 멜로디 중심' },
@@ -50,6 +56,8 @@ export const STYLE_GROUPS = [
     { value: 'claps', ko: '박수 소리', desc: '함께 치는 박수 리듬' },
     { value: 'brass', ko: '브라스', desc: '트럼펫 등 금관악기' },
     { value: 'glockenspiel', ko: '실로폰', desc: '반짝이는 종소리' },
+    { value: 'bass', ko: '베이스', desc: '둥둥거리는 저음 · 리듬의 바탕' },
+    { value: 'orchestra', ko: '오케스트라', desc: '현악기를 포함한 큰 악단 · 웅장한 곡에' },
   ] },
   { id: 'vocal', label: '보컬', hint: '1개 고르기', max: 1, items: [
     { value: 'female vocals', ko: '여성 보컬', desc: '밝고 깨끗한 여성 목소리' },
@@ -59,6 +67,7 @@ export const STYLE_GROUPS = [
     { value: 'duet', ko: '남녀 듀엣', desc: '두 사람이 주고받는 노래' },
     { value: 'group vocals', ko: '단체 합창', desc: '반 친구들이 함께 부르는 느낌' },
     { value: 'rap', ko: '랩', desc: '리듬감 있는 랩 파트' },
+    { value: 'choir', ko: '합창단', desc: '웅장하거나 성스러운 합창' },
   ] },
   { id: 'tempo', label: '빠르기', hint: '1개 고르기', max: 1, items: [
     { value: 'slow tempo', ko: '느리게', desc: '발라드·잔잔한 노래 (약 70 BPM)' },
@@ -72,6 +81,8 @@ export const STYLE_GROUPS = [
     { value: 'clean production', ko: '깔끔한 사운드', desc: '요즘 노래처럼 선명한 소리' },
     { value: 'live band', ko: '라이브 밴드 느낌', desc: '공연장에서 연주하는 느낌' },
     { value: 'graduation song', ko: '졸업식 노래', desc: '졸업·작별의 분위기' },
+    { value: 'modern', ko: '모던', desc: '세련되고 요즘 느낌의 소리' },
+    { value: 'retro', ko: '레트로', desc: '복고풍 옛날 소리' },
   ] },
 ];
 

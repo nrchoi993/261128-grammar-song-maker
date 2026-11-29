@@ -1,4 +1,6 @@
 // Sample class shown by ‘예시 반 만들기’ on the teacher dashboard.
+import { buildSong } from '../shared/song.js';
+const DEMO_CHORUS = 'Shine on, shine on tonight\nWe are the stars, we are the light';
 import { STAGE, LAST_STAGE } from '../shared/stages.js';
 import { lyricsHash } from '../shared/grammar-check.js';
 
@@ -49,7 +51,8 @@ export function buildDemoStudent({ id, roomId = 'demo-room', index = 1, stage, n
     coach: [], grammarCheck: englishLyrics ? { hash: lyricsHash(englishLyrics), ids: [...DEMO_GRAMMAR_IDS], passed: passedCheck, method: 'sample', at: now } : null,
     musicStyle: target >= STAGE.POLISH ? 'bright pop, hopeful, acoustic guitar, mid-tempo' : '',
     songTitle: target >= STAGE.SUBMIT ? '작은 별이 되는 노래 · 체험 예시' : '',
-    finalLyrics: target >= STAGE.SUBMIT ? `[Verse 1]\n${koreanLyrics}\n\n[Verse 2]\n${englishLyrics}` : '',
+    chorus: target >= STAGE.SUBMIT ? DEMO_CHORUS : '',
+    finalLyrics: target >= STAGE.SUBMIT ? buildSong({ koreanLyrics, englishLyrics, chorus: DEMO_CHORUS }) : '',
     sunoUrl: '', recommendations: [],
     createdAt: now, updatedAt: now, lastSeenAt: now,
   };

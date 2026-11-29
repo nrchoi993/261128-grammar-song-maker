@@ -2,6 +2,8 @@
 export const SAMPLE_GRAMMAR = ['l2-so-that', 'l8-subjunctive'];
 export const SAMPLE_KOREAN = '쉬는 시간 창가에 모여 앉아\n별것 아닌 얘기에 한참 웃었지\n각자 다른 길로 걸어가도\n오늘의 우리를 잊지 않을게\n힘든 날엔 이 노래를 불러 줘';
 
+export const SAMPLE_CHORUS = 'We stay as one tonight\nOur window full of light\n창가의 우리, 잊지 마\n언제나 여기 있을게';
+
 export function previewSample(curriculum, selected) {
   const ids = (selected && selected.length >= 2 ? selected : SAMPLE_GRAMMAR).filter(id => curriculum.some(unit => unit.id === id));
   const lines = ids.map(id => curriculum.find(unit => unit.id === id)?.lyricExample?.en).filter(Boolean);
@@ -11,6 +13,7 @@ export function previewSample(curriculum, selected) {
     koreanLyrics: SAMPLE_KOREAN,
     selectedGrammar: ids,
     englishLyrics: english.join('\n'),
+    chorus: SAMPLE_CHORUS,
     songTitle: '창가의 우리',
     musicStyle: 'indie pop, warm, hopeful, acoustic guitar, piano, female vocals, mid-tempo, bilingual Korean English',
   };

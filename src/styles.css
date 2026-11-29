@@ -1046,3 +1046,59 @@ mark.rh { border-radius: 4px; padding: 0 2px; font-weight: 700; color: inherit; 
   .rec-cta .btn.lg { width: 100%; }
   .lc-uses, .lc-why, .lc-hint, .lc-other, .lc-qa, .lc-actions, .lc-form { margin-left: 0; padding-left: 0; }
 }
+
+/* ---------- v4.3: mobile text fit ---------- */
+/* 한국어는 단어 중간에서 끊지 않고(띄어쓰기에서 줄바꿈), 아주 긴 영어·주소만 필요할 때 끊어요. */
+body { word-break: keep-all; overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.btn { text-wrap: balance; }
+.deck-nav .btn, .step-footer .btn, .chat-limit .btn, .unit-tab, .polish-tab, .sg-phase-title, .lc-chip, .level-pill, .chip.preset { white-space: nowrap; }
+.deck-nav .deck-dots { flex: 1 1 auto; min-width: 0; overflow: hidden; justify-content: center; }
+.theme-chip .badge { flex-shrink: 0; overflow: visible; }
+.save-pill { white-space: nowrap; }
+
+/* 노래 구성 (후렴 · 구성 · 스타일 · 제목 · 최종 가사) */
+.song-part { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: #fff; }
+.part-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.part-head h3 { font-size: 16px; margin: 0; flex: 1 1 auto; }
+.part-num { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--purple); color: #fff; font-weight: 800; font-size: 13px; display: grid; place-items: center; }
+.part-tip { font-size: 13.5px; color: var(--muted); margin: 0; }
+.lyric-editor.short { min-height: 110px; }
+.idea-list { display: flex; flex-direction: column; gap: 8px; }
+.idea { border: 1px solid #e4d9f7; border-radius: 12px; padding: 10px 12px; background: #fcfaff; display: flex; flex-direction: column; gap: 6px; }
+.idea-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.part-toggles { display: flex; flex-wrap: wrap; gap: 6px; }
+.part-toggles .chip { flex-direction: row; align-items: baseline; gap: 6px; }
+.song-flow { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.song-flow li { margin: 0; font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: #f1ecf9; color: var(--muted); white-space: nowrap; }
+.song-flow li + li::before { content: '→'; margin-right: 6px; color: var(--faint); font-weight: 400; }
+.song-flow li.flow-chorus { background: #ffe9a8; color: #6d4c17; }
+.song-flow li.flow-verse1, .song-flow li.flow-verse2 { background: #e8defc; color: var(--deep); }
+.song-flow li.flow-bridge { background: #d8f0ff; color: #1f5b7a; }
+.length-bar { position: relative; height: 10px; border-radius: 99px; background: #efeaf7; overflow: visible; }
+.length-bar > span { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: #e3a338; transition: width .3s; }
+.length-bar > span.ok { background: #3aa57f; }
+.length-bar > i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); border-radius: 2px; }
+.length-guess { font-size: 14px; color: var(--amber); margin: 0; }
+.length-guess.ok { color: var(--green); }
+#song-title { font-size: 16px; }
+
+/* 스타일 칩 뜻 보기 */
+.style-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.chip.mini { flex-direction: row; padding: 4px 10px; font-size: 12.5px; }
+.chip-desc { display: block; font-size: 11px; font-weight: 500; color: var(--muted); max-width: 150px; white-space: normal; line-height: 1.35; margin-top: 2px; }
+.style-group .style-info { margin-top: 2px; }
+p.suno-notes { margin: 0; }
+
+@media (max-width: 640px) {
+  .mode-grid { grid-template-columns: 1fr; }
+  .mode-card { flex-direction: row; align-items: center; gap: 10px; text-align: left; }
+  .step-footer { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+  .step-footer > .btn.ghost { align-self: flex-start; }
+  .step-next { flex-direction: column; align-items: stretch; margin-left: 0; gap: 6px; }
+  .step-next .btn { width: 100%; }
+  .next-hint { text-align: center; }
+  .song-part { padding: 12px; }
+  .deck-nav .btn { padding-inline: 12px; }
+}
+.style-picker.show-desc .style-group .chip-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.style-picker.show-desc .chip-desc { max-width: none; }

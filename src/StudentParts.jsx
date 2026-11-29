@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { STEP_GUIDES } from './examples.js';
 import { STAGES } from '../shared/stages.js';
-import { STYLE_GROUPS, STYLE_PRESETS, parseStyle, toggleStyle, presetStyle, describeChip, styleTagCount } from './sunoStyles.js';
+import { STYLE_GROUPS, STYLE_PRESETS, parseStyle, toggleStyle, presetStyle, styleTagCount } from './sunoStyles.js';
 
 export const tidy = value => String(value || '').trim();
 export const lyricLines = value => tidy(value).split(/\n/).map(line => line.trim()).filter(line => line && !/^\[[^\]]+\]$/.test(line));
@@ -28,7 +28,7 @@ export function LengthMeter({ text, language }) {
   const lines = lyricLines(text);
   const count = tidy(text).length;
   const valid = lines.length >= 4 && lines.length <= 16 && (language === 'ko' ? count >= 40 && count <= 1000 : count >= 20);
-  const message = !lines.length ? '한 줄에 하나의 장면이나 생각을 적어 보세요.' : lines.length < 4 ? `생각을 조금 더 펼쳐서 4줄 이상 써 주세요. (지금 ${lines.length}줄)` : lines.length > 16 ? '비슷한 생각을 묶어서 16줄 이내로 다듬어 주세요.' : language === 'ko' && count < 40 ? '장면이나 감정을 조금 더 구체적으로 적어 주세요. (40자 이상)' : language === 'ko' && count > 1000 ? '핵심 장면을 골라 1,000자 이내로 줄여 주세요.' : language === 'en' && count < 20 ? '전하고 싶은 생각이 드러나도록 조금 더 구체적으로 써 주세요.' : lines.length > 8 ? '분량은 통과했어요. 노래로 부르기 좋게 4~8줄로 다듬어도 좋아요.' : '노래 한 절에 어울리는 분량이에요. ✓';
+  const message = !lines.length ? '한 줄에 장면 하나씩.' : lines.length < 4 ? `4줄 이상 써 주세요. (지금 ${lines.length}줄)` : lines.length > 16 ? '16줄 이내로 줄여 주세요.' : language === 'ko' && count < 40 ? '조금 더 구체적으로 (40자 이상)' : language === 'ko' && count > 1000 ? '1,000자 이내로 줄여 주세요.' : language === 'en' && count < 20 ? '조금 더 써 주세요.' : lines.length > 8 ? '통과! 4~8줄이면 더 부르기 좋아요.' : '좋은 분량이에요. ✓';
   return <div className={`length-meter ${valid ? 'valid' : ''}`} aria-live="polite"><div className="length-meter-row"><span><b>{lines.length}</b>줄 <span className="muted">/ 권장 4~8줄</span></span><span>{count.toLocaleString()}자</span></div><div className="meter-track"><span style={{ width: `${Math.min(100, (lines.length / 8) * 100)}%` }} /></div><small>{message}</small></div>;
 }
 
@@ -62,7 +62,7 @@ export function StepGuide({ index, layout = 'side' }) {
   if (!guide) return null;
   return <aside className={`guide guide-${layout}`} aria-label="이번 단계 도움말">
     <details open={!guideClosed(index)} key={index} ref={ref} onToggle={event => rememberGuide(index, !event.currentTarget.open)}>
-      <summary><span className="guide-icon" aria-hidden="true">💡</span><span>예시 보기 · 이번 단계에서 할 일</span><span className="guide-read">먼저 읽어 보세요</span></summary>
+      <summary><span className="guide-icon" aria-hidden="true">💡</span><span>예시 보기 · 할 일</span></summary>
       <div className="guide-body">
         <p className="guide-goal">{guide.goal}</p>
         <ul className="guide-checklist">{guide.checklist.map(item => <li key={item}>{item}</li>)}</ul>
@@ -72,7 +72,7 @@ export function StepGuide({ index, layout = 'side' }) {
           {guide.example.blocks.map(block => <div className="guide-block" key={block.label}><small>{block.label}</small><p className="pre-wrap">{block.text}</p></div>)}
           {guide.example.tip && <p className="guide-tip">{guide.example.tip}</p>}
         </div>
-        <button type="button" className="btn small ghost guide-close" onClick={() => { if (ref.current) ref.current.open = false; }}>다 읽었어요 · 접기 ▴</button>
+        <button type="button" className="btn small ghost guide-close" onClick={() => { if (ref.current) ref.current.open = false; }}>접기 ▴</button>
       </div>
     </details>
   </aside>;
@@ -112,16 +112,20 @@ export function useSelectedUnits(curriculum, selectedIds) {
 /** Suno Style 칩 선택기. 선택 상태는 Style 문자열에서 바로 읽으므로 직접 고쳐 쓴 내용과 항상 일치해요. */
 export function StylePicker({ value, onChange, disabled }) {
   const { chosen, custom } = parseStyle(value);
-  const [info, setInfo] = useState('칩을 누르면 뜻이 여기에 나와요. 다시 누르면 선택이 풀려요.');
-  const length = String(value || '').length;
-  return <div className="style-picker">
-    <div className="style-presets"><span className="style-label">빠른 추천</span><div className="chip-row">{STYLE_PRESETS.map(preset => <button type="button" key={preset.name} className="chip preset" disabled={disabled} onClick={() => { onChange(presetStyle(value, preset)); setInfo(`‘${preset.name}’ 조합을 넣었어요. 원하는 칩만 바꿔 보세요.`); }}>{preset.name}</button>)}</div></div>
+  const [info, setInfo] = useState(null);
+  const [showAll, setShowAll] = useState(false);
+  const say = (group, text) => setInfo({ group, text });
+  const infoLine = group => info?.group === group && <p className="style-info" role="status">ℹ️ {info.text}</p>;
+  return <div className={`style-picker ${showAll ? 'show-desc' : ''}`}>
+    <div className="style-top"><span className="style-label">빠른 추천</span><button type="button" className={`chip mini ${showAll ? 'selected' : ''}`} aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>📖 뜻 함께 보기</button></div>
+    <div className="chip-row">{STYLE_PRESETS.map(preset => <button type="button" key={preset.name} className="chip preset" disabled={disabled} onClick={() => { onChange(presetStyle(value, preset)); say('preset', `‘${preset.name}’ 조합을 넣었어요. 칩을 눌러 바꿔 보세요.`); }}>{preset.name}</button>)}</div>
+    {infoLine('preset')}
     {STYLE_GROUPS.map(group => <div className="style-group" key={group.id}>
       <span className="style-label">{group.label}<small>{group.hint}</small></span>
-      <div className="chip-row">{group.items.map(item => { const on = chosen[group.id].includes(item.value); return <button type="button" key={item.value} className={`chip ${on ? 'selected' : ''}`} aria-pressed={on} disabled={disabled} title={item.desc} onClick={() => { onChange(toggleStyle(value, group.id, item.value)); setInfo(on ? `‘${item.ko}’ 선택을 풀었어요.` : describeChip(item.value)); }}>{item.ko}<span lang="en">{item.value}</span></button>; })}</div>
+      <div className="chip-row">{group.items.map(item => { const on = chosen[group.id].includes(item.value); return <button type="button" key={item.value} className={`chip ${on ? 'selected' : ''}`} aria-pressed={on} disabled={disabled} title={item.desc} onClick={() => { onChange(toggleStyle(value, group.id, item.value)); say(group.id, on ? `‘${item.ko}’ 선택을 풀었어요.` : `${item.ko} (${item.value}) — ${item.desc}`); }}>{item.ko}<span lang="en">{item.value}</span>{showAll && <small className="chip-desc">{item.desc}</small>}</button>; })}</div>
+      {infoLine(group.id)}
     </div>)}
-    <p className="style-info" role="status">ℹ️ {info}</p>
-    {custom.length > 0 && <p className="small muted">직접 쓴 표현: {custom.join(', ')}</p>}
-    <small className={`muted ${length > 1000 ? 'error-text' : ''}`}>태그 {styleTagCount(value)}개 · Suno의 Styles 칸에는 짧은 단어 4~10개가 가장 잘 들어가요. 앞쪽 단어일수록 더 강하게 반영돼요.</small>
+    {custom.length > 0 && <p className="small muted">직접 쓴 말: {custom.join(', ')}</p>}
+    <small className="muted">태그 {styleTagCount(value)}개 · 4~10개가 좋아요</small>
   </div>;
 }
