@@ -149,6 +149,7 @@ export function CoachPanel({ units, rounds, lyrics, checkState, busy, hasAi, onC
         </div>
         {result?.uses.filter(use => use.why).map(use => <p key={use.id} className={`lc-why ${use.ok ? '' : 'fix'}`}>{use.ok ? '👍' : '🔎'} {use.why}</p>)}
         {wrong && result.hint && <p className="lc-hint"><span className="level-badge">도움 {targets.find(target => result.uses.some(use => !use.ok && use.id === target.id))?.level || 1}단계</span> {result.hint}</p>}
+        {wrong && result.fix && <div className="lc-fix"><span>💡 정답 예시</span><p lang="en">{result.fix}</p><button type="button" className="btn small" disabled={busy} onClick={() => onReplaceLine(text, result.fix)}>이 문장으로 바꾸기</button></div>}
         {result?.others?.length > 0 && <p className="lc-other">참고: {result.others.join(' / ')}</p>}
         {asked.map(item => <div key={item.at} className="lc-qa"><p>🙋 {item.question}</p><p>💬 {item.answer}</p></div>)}
         {editing === index ? <LineEditor initial={text} busy={busy} onCancel={() => setEditing(null)} onSave={value => { onReplaceLine(text, value); setEditing(null); }} />
@@ -355,4 +356,61 @@ export function SongPlan({ student, disabled, onChange }) {
     <ol className="song-flow" aria-label="부르는 순서">{sections.map((name, i) => <li key={i} className={`flow-${name.replace(' ', '').toLowerCase()}`}>{PART_KO[name]}</li>)}</ol>
     <small className="muted">⏱️ 예상 길이 약 {formatDuration(seconds)} (대략)</small>
   </div>;
+}
+
+export const HELP_MODE_OPTIONS = [
+  { id: 'high', icon: '🌱', label: '많이 도와줘요', desc: 'AI가 문장을 만들고, 빈칸만 골라요' },
+  { id: 'mid', icon: '🌿', label: '조금씩 도와줘요', desc: '내가 쓰고, 3번 틀리면 정답을 보여 줘요' },
+  { id: 'low', icon: '🌳', label: '혼자 해 볼게요', desc: '내가 쓰고, 힌트만 받아요' },
+];
+
+/** Choose how much help to get while writing the English verse (can be changed any time). */
+export function HelpModePicker({ value, onChange, disabled }) {
+  const [open, setOpen] = useState(!value);
+  const current = HELP_MODE_OPTIONS.find(item => item.id === value);
+  if (current && !open) return <div className="help-bar"><span>{current.icon} 도움: <b>{current.label}</b></span><button type="button" className="btn small ghost" disabled={disabled} onClick={() => setOpen(true)}>바꾸기</button></div>;
+  return <section className="help-picker" aria-label="도움 단계 고르기">
+    <p className="topic-title">영어 작사, 얼마나 도와줄까요?</p>
+    <div className="help-grid">{HELP_MODE_OPTIONS.map(item => <button type="button" key={item.id} className={`help-card ${value === item.id ? 'selected' : ''}`} disabled={disabled} onClick={() => { onChange(item.id); setOpen(false); }}>
+      <span className="help-icon" aria-hidden="true">{item.icon}</span><strong>{item.label}</strong><small>{item.desc}</small>
+    </button>)}</div>
+    {value && <small className="muted">언제든 다시 바꿀 수 있어요.</small>}
+  </section>;
+}
+
+const pickKey = hash => `gsm-scaffold-${hash}`;
+/** ‘많이’ 도움: pick the word for each blank; every choice explains why. */
+export function ScaffoldPanel({ scaffold, stale, busy, onCreate, onUse }) {
+  const [picks, setPicks] = useState({});
+  useEffect(() => {
+    if (!scaffold) return;
+    try { setPicks(JSON.parse(sessionStorage.getItem(pickKey(scaffold.hash)) || '{}')); } catch { setPicks({}); }
+  }, [scaffold]);
+  const choose = (key, index) => setPicks(previous => {
+    const next = { ...previous, [key]: index };
+    try { sessionStorage.setItem(pickKey(scaffold.hash), JSON.stringify(next)); } catch { /* ignore */ }
+    return next;
+  });
+  const blanks = (scaffold?.lines || []).flatMap((line, l) => line.blanks.map((blank, b) => ({ key: `${l}-${b}`, blank })));
+  const solved = blanks.filter(({ key, blank }) => blank.options[picks[key]]?.correct).length;
+  const done = blanks.length > 0 && solved === blanks.length;
+  const filled = line => { let b = 0; return line.en.replace(/___/g, () => { const blank = line.blanks[b]; const key = `${scaffold.lines.indexOf(line)}-${b++}`; const option = blank?.options[picks[key]]; return option?.correct ? option.text : '___'; }); };
+  return <section className="scaffold" aria-label="빈칸 채우며 영어 가사 만들기">
+    <div className="coach-head"><div><span className="eyebrow">🌱 많이 도와줘요</span><h3>빈칸 골라 영어 가사 만들기</h3></div>{scaffold && <span className={`badge ${done ? 'success' : ''}`}>빈칸 {solved} / {blanks.length}</span>}</div>
+    {!scaffold || stale ? <>
+      <p className="part-tip">{stale ? '1절이나 문법이 바뀌었어요. 새로 만들어요.' : 'AI가 내 1절을 영어로 옮기고, 고른 문법 자리를 빈칸으로 남겨 줘요.'}</p>
+      <button type="button" className="btn primary" disabled={busy} onClick={onCreate}>{busy ? '영어 문장을 만드는 중… (최대 30초)' : '✨ 내 1절로 영어 초안 만들기'}</button>
+    </> : <>
+      <ol className="scaffold-lines">{scaffold.lines.map((line, l) => <li key={l}>
+        {line.ko && <small className="sc-ko">{line.ko}</small>}
+        <p className="sc-en" lang="en">{line.en.split('___').map((part, b, all) => <React.Fragment key={b}>{part}{b < all.length - 1 && (() => { const option = line.blanks[b]?.options[picks[`${l}-${b}`]]; return <span className={`sc-slot ${option ? (option.correct ? 'ok' : 'no') : ''}`}>{option?.correct ? option.text : `빈칸 ${b + 1}`}</span>; })()}</React.Fragment>)}</p>
+        {line.blanks.map((blank, b) => { const key = `${l}-${b}`; const picked = blank.options[picks[key]]; return <div className="sc-blank" key={b}>
+          <div className="sc-options">{blank.options.map((option, o) => <button type="button" key={o} lang="en" className={`chip sc-option ${picks[key] === o ? (option.correct ? 'right' : 'wrong') : ''}`} disabled={picked?.correct && picks[key] !== o} onClick={() => choose(key, o)}>{line.blanks.length > 1 ? `${b + 1}. ` : ''}{option.text}</button>)}</div>
+          {picked && <p className={`sc-why ${picked.correct ? 'ok' : 'no'}`}>{picked.correct ? '⭕' : '❌'} {picked.why}</p>}
+        </div>; })}
+      </li>)}</ol>
+      <div className="row wrap"><button type="button" className="btn primary" disabled={!done || busy} onClick={() => onUse(scaffold.lines.map(filled).join('\n'))}>✍️ 이 가사를 영어 2절에 넣기</button><button type="button" className="btn ghost" disabled={busy} onClick={onCreate}>↺ 새로 만들기</button></div>
+      {!done && <small className="muted">빈칸을 모두 맞히면 넣을 수 있어요. 넣은 뒤에 내 말로 고쳐도 돼요.</small>}
+    </>}
+  </section>;
 }

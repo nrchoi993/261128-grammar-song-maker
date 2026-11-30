@@ -4,13 +4,13 @@
 import { randomUUID, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { AppError, textField, sanitizeCurriculum, sanitizeProgress, progressRevision, studentSummary, publicStudent, lyricReady, permittedStage } from './core.js';
-import { PROVIDERS, generate, promptFor, validateRecommendations, validateProvider, defaultModelFor, validateChat, validateLineCheck, validatePolish, validateChorus } from './ai.js';
+import { PROVIDERS, generate, promptFor, validateRecommendations, validateProvider, defaultModelFor, validateChat, validateLineCheck, validatePolish, validateChorus, validateScaffold } from './ai.js';
 import { appSecret, passwordMatches, hashPassword, createTeacherSession, requireTeacher, teacherCookie, assertSameOrigin, createMemoryLimiter, createStudentToken, readStudentToken } from './password-auth.js';
 import { createAiTicket, readAiTicket, aiCredential } from './ai-ticket.js';
 import { storeFromEnv, db as makeDb } from './store.js';
 import { buildDemoClass, demoPresence } from './demo-data.js';
 import { checkQuiz, worksheetPracticeItems, findSelectedUnit, quizAnswerKey } from '../shared/learning.js';
-import { STAGE, LAST_STAGE, MIN_GRAMMAR, THEME_AFTER_TURNS, chatLimitOf, chatTurnsOf } from '../shared/stages.js';
+import { STAGE, LAST_STAGE, MIN_GRAMMAR, THEME_AFTER_TURNS, chatLimitOf, chatTurnsOf, stageLimitOf, HELP_MODES } from '../shared/stages.js';
 import { buildSong } from '../shared/song.js';
 import { presenceStatus, nextPresence } from '../shared/presence.js';
 import { lyricsHash, helpLevel, MAX_COACH_ROUNDS, RULES, maskHangul, normalizeLyrics } from '../shared/grammar-check.js';
@@ -58,7 +58,7 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
   const getRoom = rid => S.hgetJSON(K.rooms, rid);
   const hasAi = settings => Boolean(settings?.aiTicket || env.GEMINI_API_KEY || env.OPENAI_API_KEY || env.ANTHROPIC_API_KEY);
   function credentialFrom(settings, t) { return settings?.aiTicket ? readAiTicket(settings.aiTicket, env, t) : aiCredential(undefined, env, t); }
-  const roomView = (room, settings) => room && ({ id: room.id, name: room.name, code: room.code, open: room.open !== false, isDemo: room.isDemo === true, createdAt: room.createdAt, hasAi: hasAi(settings) });
+  const roomView = (room, settings) => room && ({ id: room.id, name: room.name, code: room.code, open: room.open !== false, isDemo: room.isDemo === true, createdAt: room.createdAt, hasAi: hasAi(settings), maxStage: Number.isInteger(room.maxStage) ? room.maxStage : null });
   const previewRoom = () => ({ id: 'teacher-preview', name: '교사 미리보기', code: 'PREVIEW', open: true, isDemo: false, createdAt: 0 });
 
   function newStudent({ sid, rid, number, name, t }) {
@@ -100,7 +100,7 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
     if (withSettings) reads.push(['GET', K.settings]);
     const results = await S.exec(reads);
     const student = S.parse(results[0]);
-    if (!student || student.roomId !== rid) throw new AppError('NOT_JOINED', '작업실을 찾을 수 없어요. 참여 코드나 식별 번호로 다시 들어와 주세요.', 401);
+    if (!student || student.roomId !== rid) throw new AppError('NOT_JOINED', '작업실을 찾을 수 없어요. 참여 코드·학번·이름으로 다시 들어와 주세요.', 401);
     const room = withRoom ? S.parse(results[2]) : null;
     if (withRoom && !room) throw new AppError('NOT_JOINED', '반이 삭제되었어요. 선생님께 새 참여 코드를 받아 주세요.', 401);
     return { preview: false, free: false, key: K.stu(sid), rid, sid, room, student, settings: withSettings ? S.parse(results[withRoom ? 3 : 2]) : null, presence: S.parse(results[1]) };
@@ -162,16 +162,17 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
   // ---------- AI ----------
   async function runAi(ctx, body, req, t) {
     const mode = body.mode;
-    if (!['chat', 'recommend', 'coach', 'ask', 'polish', 'rhyme', 'chorus'].includes(mode)) throw new AppError('VALIDATION', 'AI 기능을 확인해 주세요.');
+    if (!['chat', 'recommend', 'coach', 'ask', 'polish', 'rhyme', 'chorus', 'scaffold'].includes(mode)) throw new AppError('VALIDATION', 'AI 기능을 확인해 주세요.');
     limit(`ai:${ipOf(req)}`, 240, 60000, t);
     limit(`ai-student:${ctx.key}`, 50, 10 * 60000, t);
     const student = ctx.student;
-    if (['coach', 'ask', 'polish', 'chorus'].includes(mode) && (student.selectedGrammar || []).length < MIN_GRAMMAR) throw new AppError('PREREQUISITE', `먼저 문법을 ${MIN_GRAMMAR}가지 이상 선택해 주세요.`);
+    if (['coach', 'ask', 'polish', 'chorus', 'scaffold'].includes(mode) && (student.selectedGrammar || []).length < MIN_GRAMMAR) throw new AppError('PREREQUISITE', `먼저 문법을 ${MIN_GRAMMAR}가지 이상 선택해 주세요.`);
     const state = stateOf(body.state);
     if (mode === 'coach') return coach(ctx, body, t, state);
     const credential = credentialFrom(ctx.settings, t);
     if (mode === 'ask') return askLine(ctx, body, t, state, credential);
     if (mode === 'polish') return polish(ctx, credential);
+    if (mode === 'scaffold') return scaffold(ctx, t, state, credential);
     const turns = chatTurnsOf(student), turnLimit = chatLimitOf(student);
     if (mode === 'chat' && turns >= turnLimit) throw new AppError('CHAT_LIMIT', '대화를 더 이어갈지, 여기서 마무리할지 먼저 골라 주세요.', 409);
     const request = promptFor(mode, student, body.input, content(), { themeAfter: THEME_AFTER_TURNS, turnLimit });
@@ -215,6 +216,24 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
     return { versions: result.versions, original };
   }
 
+  /** ‘많이’ 도움: an English draft of the Korean verse with the chosen grammar left as blanks to pick. */
+  async function scaffold(ctx, t, state, credential) {
+    const student = ctx.student;
+    if (!ctx.free && (student.stage ?? 0) < STAGE.ENGLISH) throw new AppError('PREREQUISITE', '영어 작사 단계에서 쓸 수 있어요.');
+    const ids = [...student.selectedGrammar];
+    const started = Date.now();
+    const ask = async fix => validateScaffold((await generateFn({ ...credential, ...promptFor('scaffold', student, '', content(), { fix }) })).text, ids);
+    let result = await ask();
+    if (result.problems.length && Date.now() - started < 28000) {
+      try { const second = await ask(result.problems.join(' / ')); if (second.problems.length <= result.problems.length) result = second; }
+      catch { /* keep the first draft */ }
+    }
+    const draft = { hash: lyricsHash(`${student.koreanLyrics}|${ids.join(',')}`), lines: result.lines, at: t };
+    const updated = { ...student, scaffold: draft, revision: (student.revision || 0) + 1, updatedAt: t, lastSeenAt: t };
+    await persist(ctx, student, updated, t, state);
+    return { scaffold: draft, student: publicStudent(updated) };
+  }
+
   function ruleHint(unit, level) {
     if (level <= 1) return `1절 가사 중 ‘${unit.short}’의 뜻으로 옮길 수 있는 줄이 있는지 찾아보세요.`;
     if (level === 2) return `형태를 떠올려 보세요: ${unit.form}`;
@@ -243,13 +262,15 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
     try { credential = credentialFrom(ctx.settings, t); } catch (error) { if (error.code !== 'API_KEY_MISSING') throw error; }
     const lines = englishLines(student.englishLyrics);
     const cache = { ...(student.lineChecks || {}) };
-    const fresh = entry => entry && (entry.method === 'ai' || !credential);
+    const reveal = ['mid', 'high'].includes(student.helpMode) ? ids.filter(id => levels[id] >= 3) : [];
+    const needsFix = entry => reveal.length && entry.uses?.some(use => !use.ok && reveal.includes(use.id)) && !entry.fix;
+    const fresh = entry => entry && (entry.method === 'ai' || !credential) && !(credential && needsFix(entry));
     const pending = lines.map((text, i) => ({ i, text, key: lineKey(text, ids) })).filter(item => !fresh(cache[item.key]));
     let hints = {};
     if (pending.length && credential) {
       const okSoFar = new Set(lines.flatMap(text => (fresh(cache[lineKey(text, ids)]) ? cache[lineKey(text, ids)].uses : []).filter(use => use.ok).map(use => use.id)));
       const unused = ids.filter(id => !okSoFar.has(id));
-      const response = await generateFn({ ...credential, ...promptFor('coach', student, '', content(), { levels, unused, lines: pending.map(item => ({ i: item.i, text: item.text })) }) });
+      const response = await generateFn({ ...credential, ...promptFor('coach', student, '', content(), { levels, unused, reveal, lines: pending.map(item => ({ i: item.i, text: item.text })) }) });
       const parsed = validateLineCheck(response.text, ids, lines.length);
       for (const item of pending) cache[item.key] = { ...(parsed.lines.get(item.i) || { uses: [], others: [], hint: '' }), method: 'ai', at: t };
       hints = parsed.hints;
@@ -259,7 +280,7 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
         cache[item.key] = { uses: ids.filter(id => RULES[id]?.test(masked)).map(id => ({ id, ok: true, why: '이 문법의 형태를 찾았어요.' })), others: [], hint: '', method: 'rule', at: t };
       }
     }
-    const lineResults = lines.map((text, i) => { const entry = cache[lineKey(text, ids)]; return { i, text, uses: entry.uses, others: entry.others || [], hint: entry.hint || '', method: entry.method }; });
+    const lineResults = lines.map((text, i) => { const entry = cache[lineKey(text, ids)]; return { i, text, uses: entry.uses, others: entry.others || [], hint: entry.hint || '', method: entry.method, ...(entry.fix && entry.uses.some(use => !use.ok && reveal.includes(use.id)) ? { fix: entry.fix } : {}) }; });
     const targets = ids.map(id => {
       const unit = content().find(item => item.id === id);
       const good = lineResults.find(line => line.uses.some(use => use.id === id && use.ok));
@@ -313,7 +334,8 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
       return { state: presence.state, serverTime: t };
     }
     const withSettings = ['studentMe', 'ai'].includes(action);
-    const ctx = await learner(body, req, t, { withRoom: action === 'studentMe', withSettings });
+    const movesStage = action === 'saveProgress' && body.patch && typeof body.patch === 'object' && 'stage' in body.patch;
+    const ctx = await learner(body, req, t, { withRoom: action === 'studentMe' || movesStage, withSettings });
     const student = ctx.student;
     if (action === 'studentMe') {
       if (!ctx.preview) {
@@ -324,6 +346,9 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
     }
     if (action === 'saveProgress') {
       const patch = sanitizeProgress(student, body.patch, content(), { free: ctx.free });
+      if (!ctx.free && 'stage' in patch && patch.stage > (student.stage ?? 0) && patch.stage > stageLimitOf(ctx.room, student)) {
+        throw new AppError('STAGE_LOCKED', `지금은 ${stageLimitOf(ctx.room, student) + 1}단계까지 열려 있어요. 선생님이 다음 단계를 열어 줄 때까지 기다려요.`, 403);
+      }
       const changed = Object.keys(patch).length > 0;
       const revision = progressRevision(student, body.expectedRevision, changed);
       const updated = { ...student, ...patch, revision, lastSeenAt: t, ...(changed ? { updatedAt: t } : {}) };
@@ -491,6 +516,22 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
       await S.one(['HSET', K.rooms, room.id, JSON.stringify(updated)]);
       return { room: roomView(updated, null) };
     }
+    if (action === 'setStageLimit') {
+      const value = body.maxStage;
+      if (value !== null && !(Number.isInteger(value) && value >= 0 && value <= LAST_STAGE)) throw new AppError('VALIDATION', '열 단계를 확인해 주세요.');
+      const updated = { ...room, maxStage: value };
+      await S.one(['HSET', K.rooms, room.id, JSON.stringify(updated)]);
+      return { room: roomView(updated, null) };
+    }
+    if (action === 'removeStudents') {
+      const ids = Array.isArray(body.studentIds) ? [...new Set(body.studentIds.filter(id => typeof id === 'string' && ID.test(id)))].slice(0, 200) : [];
+      if (!ids.length) throw new AppError('VALIDATION', '삭제할 학생을 골라 주세요.');
+      const found = (await S.one(['MGET', ...ids.map(id => K.stu(id))])).map(S.parse).filter(student => student && student.roomId === room.id);
+      await deleteStudentRecords(room, found);
+      const commands = found.flatMap(student => [['HDEL', K.sum(room.id), student.id], ['HDEL', K.pre(room.id), student.id], ['HDEL', K.ids(room.id), student.number]]);
+      if (commands.length) await S.exec(commands);
+      return { removed: found.length };
+    }
     if (action === 'deleteRoom') {
       const summaries = Object.values(await S.hgetallJSON(K.sum(room.id))).filter(Boolean);
       await deleteStudentRecords(room, summaries);
@@ -532,6 +573,34 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
       await saveStudentFromTeacher(room, student, updated);
       return { student: publicStudent(updated), message: '문법 점검을 통과 처리했어요. 학생 화면에서 다음 단계로 갈 수 있어요.' };
     }
+    if (action === 'updateStudent') {
+      const updated = { ...student };
+      const commands = [];
+      if ('name' in body) updated.name = normName(textField(String(body.name ?? ''), '이름', 30, 1));
+      if ('number' in body) {
+        const number = textField(String(body.number ?? ''), '학번', 20, 1);
+        if (!NUMBER.test(number)) throw new AppError('VALIDATION', '학번(반번호)은 문자와 숫자로만 입력해 주세요.');
+        if (number !== student.number) {
+          const claimed = await S.exec([['HSETNX', K.ids(room.id), number, student.id]]);
+          if (claimed[0] === 0) throw new AppError('STUDENT_EXISTS', `이 반에 ${number}번 학생이 이미 있어요.`, 409);
+          commands.push(['HDEL', K.ids(room.id), student.number]);
+          updated.number = number;
+        }
+      }
+      if ('helpMode' in body) {
+        if (!['', ...HELP_MODES].includes(body.helpMode)) throw new AppError('VALIDATION', '도움 단계를 확인해 주세요.');
+        updated.helpMode = body.helpMode;
+      }
+      if ('stageUnlock' in body) {
+        const value = body.stageUnlock;
+        if (value !== null && !(Number.isInteger(value) && value >= 0 && value <= LAST_STAGE)) throw new AppError('VALIDATION', '열 단계를 확인해 주세요.');
+        if (value === null) delete updated.stageUnlock; else updated.stageUnlock = value;
+      }
+      updated.updatedAt = t;
+      if (commands.length) await S.exec(commands);
+      await saveStudentFromTeacher(room, student, updated);
+      return { student: publicStudent(updated) };
+    }
     if (action === 'removeStudent') {
       await deleteStudentRecords(room, [student]);
       await S.exec([['HDEL', K.sum(room.id), student.id], ['HDEL', K.pre(room.id), student.id], ['HDEL', K.ids(room.id), student.number]]);
@@ -540,7 +609,7 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
     throw new AppError('UNKNOWN_ACTION', '지원하지 않는 서버 기능입니다.', 404);
   }
 
-  const TEACHER_ACTIONS = new Set(['me', 'changePassword', 'providers', 'saveApiKey', 'removeApiKey', 'testApi', 'rooms', 'createRoom', 'createDemoRoom', 'room', 'toggleRoom', 'renameRoom', 'deleteRoom', 'exportStudents', 'clearEvents', 'studentDetail', 'approveGrammar', 'removeStudent']);
+  const TEACHER_ACTIONS = new Set(['me', 'changePassword', 'providers', 'saveApiKey', 'removeApiKey', 'testApi', 'rooms', 'createRoom', 'createDemoRoom', 'room', 'toggleRoom', 'renameRoom', 'deleteRoom', 'exportStudents', 'clearEvents', 'studentDetail', 'approveGrammar', 'removeStudent', 'setStageLimit', 'removeStudents', 'updateStudent']);
   const LEARNER_ACTIONS = new Set(['heartbeat', 'studentMe', 'saveProgress', 'submitQuiz', 'quizAnswers', 'worksheetAnswers', 'ai', 'previewFill', 'previewReset']);
 
   return async function dispatch(body, req, res) {

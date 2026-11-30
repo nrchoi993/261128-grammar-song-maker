@@ -23,7 +23,7 @@ export function progressRevision(current, expectedRevision, changed = true) {
 }
 /** Small per-student row for the teacher's live board. */
 export function studentSummary(student) {
-  const fields = ['id','roomId','number','name','stage','selectedGrammar','conceptSeen','quizResults','songTitle','sunoUrl','updatedAt','createdAt','isDemo'];
+  const fields = ['id','roomId','number','name','stage','selectedGrammar','conceptSeen','quizResults','songTitle','sunoUrl','updatedAt','createdAt','isDemo','helpMode','stageUnlock'];
   const out = Object.fromEntries(fields.filter(field => student[field] !== undefined).map(field => [field, student[field]]));
   out.grammarPassed = grammarCheckPassed(student);
   out.coachRounds = (student.coach || []).length;
@@ -67,12 +67,16 @@ export function stageMessage(permitted) { return STAGE_MESSAGES[permitted] || '�
  */
 export function sanitizeProgress(current, patch, curriculum, { free = false } = {}) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new AppError('VALIDATION', '저장할 학습 내용을 확인해 주세요.');
-  const allowed = new Set(['stage','theme','themeAuto','chatMode','chat','chatOptions','chatTurns','chatLimit','koreanLyrics','selectedGrammar','conceptSeen','englishLyrics','musicStyle','songTitle','finalLyrics','sunoUrl','chorus','bridge','songParts']);
+  const allowed = new Set(['stage','theme','themeAuto','chatMode','chat','chatOptions','chatTurns','chatLimit','koreanLyrics','selectedGrammar','conceptSeen','englishLyrics','musicStyle','songTitle','finalLyrics','sunoUrl','chorus','bridge','songParts','helpMode']);
   for (const field of Object.keys(patch)) if (!allowed.has(field)) throw new AppError('VALIDATION', '변경할 수 없는 학습 정보가 포함되어 있습니다.');
   const out = {};
   const limits = { theme:500, koreanLyrics:1000, englishLyrics:2000, musicStyle:1000, songTitle:100, finalLyrics:5000, sunoUrl:500, chorus:600, bridge:600 };
   for (const [field, max] of Object.entries(limits)) if (field in patch) out[field] = textField(patch[field], field, max);
   if ('themeAuto' in patch) out.themeAuto = patch.themeAuto === true;
+  if ('helpMode' in patch) {
+    if (!['', 'high', 'mid', 'low'].includes(patch.helpMode)) throw new AppError('VALIDATION', '도움 단계를 확인해 주세요.');
+    out.helpMode = patch.helpMode;
+  }
   if ('songParts' in patch) {
     const parts = patch.songParts;
     if (!parts || typeof parts !== 'object' || Array.isArray(parts)) throw new AppError('VALIDATION', '노래 구성을 확인해 주세요.');

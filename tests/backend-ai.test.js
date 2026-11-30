@@ -218,3 +218,16 @@ test('chat mode changes the voice, and the coach treats Korean names as nouns', 
   assert.match(friend, /뻔한 칭찬으로 시작하지 않는다/);
   assert.match(promptFor('coach', ready, '', units).prompt, /한글 단어 규칙/);
 });
+
+test('scaffold drafts reject blanks without exactly one right option and report grammar left out', async () => {
+  const { validateScaffold } = await import('../server/ai.js');
+  const result = validateScaffold(JSON.stringify({ lines: [
+    { ko: '가', en: 'I sing ___ you smile', blanks: [{ id: 'g1', options: [{ text: 'so that', correct: true, why: '' }, { text: 'because', correct: true, why: '' }] }] },
+    { ko: '나', en: 'If I ____ a bird', blanks: [{ id: 'g2', options: [{ text: 'were', correct: true, why: 'w' }, { text: 'am', correct: false, why: 'x' }] }] },
+  ] }), ['g1', 'g2', 'g3']);
+  assert.equal(result.lines[0].blanks.length, 0, 'a broken blank becomes plain text');
+  assert.equal(result.lines[0].en, 'I sing so that you smile');
+  assert.equal(result.lines[1].en, 'If I ___ a bird', 'long underscores become one blank');
+  assert.ok(result.problems.some(p => p.includes('g1') && p.includes('g3')));
+  assert.throws(() => validateScaffold('{"lines":[]}', ['g1']), { code: 'AI_FORMAT' });
+});

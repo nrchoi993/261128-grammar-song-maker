@@ -32,7 +32,7 @@ export function LengthMeter({ text, language }) {
   return <div className={`length-meter ${valid ? 'valid' : ''}`} aria-live="polite"><div className="length-meter-row"><span><b>{lines.length}</b>줄 <span className="muted">/ 권장 4~8줄</span></span><span>{count.toLocaleString()}자</span></div><div className="meter-track"><span style={{ width: `${Math.min(100, (lines.length / 8) * 100)}%` }} /></div><small>{message}</small></div>;
 }
 
-export function Stepper({ stage, view, onSelect, busy, free }) {
+export function Stepper({ stage, view, onSelect, busy, free, limit = STAGES.length - 1 }) {
   const listRef = useRef(null);
   useEffect(() => {
     const active = listRef.current?.querySelector('[aria-current="step"]');
@@ -44,8 +44,9 @@ export function Stepper({ stage, view, onSelect, busy, free }) {
       {STAGES.map((label, index) => {
         const done = index < stage;
         const locked = !free && index > stage;
-        return <li key={label}><button type="button" className={`step-chip ${view === index ? 'active' : ''} ${done ? 'done' : ''}`} disabled={locked || !!busy} aria-current={view === index ? 'step' : undefined} onClick={() => onSelect(index)}>
-          <span className="step-num">{done ? '✓' : index + 1}</span><span className="step-label">{label}</span>{locked && <span className="sr-only">잠김</span>}
+        const closed = !free && index > limit;
+        return <li key={label}><button type="button" className={`step-chip ${view === index ? 'active' : ''} ${done ? 'done' : ''} ${closed ? 'closed' : ''}`} disabled={locked || !!busy} aria-current={view === index ? 'step' : undefined} onClick={() => onSelect(index)}>
+          <span className="step-num">{done ? '✓' : closed ? '🔒' : index + 1}</span><span className="step-label">{label}</span>{locked && <span className="sr-only">잠김</span>}
         </button></li>;
       })}
     </ol>

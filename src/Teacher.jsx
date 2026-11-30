@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ManagePanel } from './TeacherManage.jsx';
 import QRCode from 'qrcode';
 import { api, friendlyError } from './api.js';
 import { teacherLogin, teacherLogout, getTeacherSession } from './session.js';
@@ -244,11 +245,6 @@ export default function Teacher({ notify = () => {} }) {
   async function createDemoClass() {
     await act('create-demo', async () => { const result = await api('createDemoRoom'); await loadRooms(); setRoomId(result.room.id); setTab('live'); notify('예시 반과 가상학생 4명을 준비했어요. 상태 표시를 둘러보세요.', 'success'); });
   }
-  async function renameRoom() {
-    const next = window.prompt('새 반 이름을 입력하세요.', selectedRoom?.name || '');
-    if (!next || !next.trim() || next.trim() === selectedRoom?.name) return;
-    await act('rename', async () => { await api('renameRoom', { roomId, name: next.trim() }); await loadRooms(); await refreshRoom(); notify('반 이름을 바꿨어요. 참여 코드는 그대로예요.', 'success'); });
-  }
   async function toggleRoom() {
     await act('toggle', async () => { await api('toggleRoom', { roomId, open: selectedRoom?.open === false }); await loadRooms(); await refreshRoom(); });
   }
@@ -328,7 +324,7 @@ export default function Teacher({ notify = () => {} }) {
 
     <main className="dashboard-main">
       <header className="dashboard-heading">
-        <div><span className="eyebrow">GRAMMAR SONG MAKER</span><h1>{selectedRoom?.name || '수업을 준비해 보세요'}</h1>{selectedRoom && !selectedRoom.isDemo && <p className="muted small">참여 코드 <b className="mono">{selectedRoom.code}</b> · {selectedRoom.open === false ? '새 참여 잠김' : '새 참여 허용'}</p>}</div>
+        <div><span className="eyebrow">GRAMMAR SONG MAKER</span><h1>{selectedRoom?.name || '수업을 준비해 보세요'}</h1>{selectedRoom && !selectedRoom.isDemo && <p className="muted small">참여 코드 <b className="mono">{selectedRoom.code}</b> · {selectedRoom.open === false ? '새 참여 잠김' : '새 참여 허용'} · {Number.isInteger(selectedRoom.maxStage) ? `${selectedRoom.maxStage + 1}단계까지 열림` : '모든 단계 열림'}</p>}</div>
         <div className="heading-actions"><span className={`badge ${teacher.hasApiKey || teacher.envAi ? 'success' : ''}`} title="AI 연결 상태">AI · {aiLabel}</span>{selectedRoom && !selectedRoom.isDemo && <a className="btn" href={previewUrl(roomId)} target="_blank" rel="noopener">👀 학생 화면 체험 ↗</a>}</div>
       </header>
 
@@ -339,6 +335,7 @@ export default function Teacher({ notify = () => {} }) {
       <div className="tabs" role="tablist" aria-label="대시보드 메뉴">
         <button type="button" role="tab" aria-selected={tab === 'live'} className={`tab ${tab === 'live' ? 'active' : ''}`} onClick={() => setTab('live')}>실시간 현황 {counts.suspect + counts.away > 0 && <span className="tab-count alert">{counts.suspect + counts.away}</span>}</button>
         <button type="button" role="tab" aria-selected={tab === 'class'} className={`tab ${tab === 'class' ? 'active' : ''}`} onClick={() => setTab('class')}>참여 코드·QR</button>
+        <button type="button" role="tab" aria-selected={tab === 'manage'} className={`tab ${tab === 'manage' ? 'active' : ''}`} onClick={() => setTab('manage')}>반·학생 관리</button>
         <button type="button" role="tab" aria-selected={tab === 'ai'} className={`tab ${tab === 'ai' ? 'active' : ''}`} onClick={() => setTab('ai')}>AI 연결 <span className={`dot ${teacher.hasApiKey || teacher.envAi ? 'on' : ''}`} /></button>
         <button type="button" role="tab" aria-selected={tab === 'settings'} className={`tab ${tab === 'settings' ? 'active' : ''}`} onClick={() => setTab('settings')}>설정</button>
       </div>
@@ -364,7 +361,7 @@ export default function Teacher({ notify = () => {} }) {
             <DiagnosticError error={boardError} />
             {students.length > 0 && <label className="field search-field" data-no-export><span className="sr-only">학생 찾기</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="🔍 학번 또는 이름으로 찾기" /></label>}
             {!students.length ? <div className="empty-state"><h3>아직 들어온 학생이 없어요.</h3><p className="muted">‘참여 코드·QR’ 탭의 코드나 QR을 학생에게 보여 주세요.</p><button type="button" className="btn" onClick={() => setTab('class')}>참여 코드 보기</button></div>
-              : <div className="table-wrap"><table className="data-table live-table"><thead><tr><th scope="col">학생</th><th scope="col">상태</th><th scope="col">단계</th><th scope="col">퀴즈</th><th scope="col">문법 점검</th><th scope="col">이탈</th><th scope="col"><span className="sr-only">상세</span></th></tr></thead><tbody>{visible.map(student => {
+              : <div className="table-wrap"><table className="data-table live-table"><thead><tr><th scope="col">학생</th><th scope="col">상태</th><th scope="col">단계</th><th scope="col">퀴즈</th><th scope="col">문법 점검</th><th scope="col">도움</th><th scope="col">이탈</th><th scope="col"><span className="sr-only">상세</span></th></tr></thead><tbody>{visible.map(student => {
                 const selected = student.selectedGrammar || [];
                 const passed = selected.filter(id => student.quizResults?.[id]?.passed).length;
                 const since = student.statusSince ? span(serverTime - student.statusSince) : '';
@@ -374,6 +371,7 @@ export default function Teacher({ notify = () => {} }) {
                   <td><span className={`badge ${student.stage === STAGE.SUBMIT ? 'success' : ''}`}>{student.stage + 1}. {STAGES[student.stage]}</span></td>
                   <td>{selected.length ? `${passed} / ${selected.length}` : '—'}</td>
                   <td>{student.grammarPassed ? <span className="badge success">통과</span> : student.coachRounds ? <span className="badge warning">{student.coachRounds}회 점검</span> : '—'}</td>
+                  <td title="영어 작사 도움 단계">{{ high: '🌱 많이', mid: '🌿 보통', low: '🌳 조금' }[student.helpMode] || '—'}</td>
                   <td>{student.awayCount ? `${student.awayCount}회${student.awayMs ? ` · ${span(student.awayMs)}` : ''}` : '—'}</td>
                   <td><button type="button" className="btn ghost small" onClick={() => setDetailId(student.id)}>상세</button></td>
                 </tr>; })}</tbody></table>{!visible.length && <p className="empty-state">조건에 맞는 학생이 없어요.</p>}</div>}
@@ -395,11 +393,14 @@ export default function Teacher({ notify = () => {} }) {
             <div className="code-display"><span>참여 코드</span><strong className="mono">{selectedRoom.code}</strong><button type="button" className="btn small" onClick={() => copy(selectedRoom.code, '참여 코드')}>복사</button></div>
             <label className="field">참여 링크 (QR과 같아요)<div className="input-action"><input readOnly value={joinUrl} onFocus={event => event.target.select()} aria-label="학생 참여 링크" /><button type="button" className="btn primary" onClick={() => copy(joinUrl, '참여 링크')}>복사</button></div></label>
             <div className="row wrap"><button type="button" className="btn" onClick={() => setQrOpen(true)} disabled={!qrData}>QR 크게 보기 (화면 공유용)</button><button type="button" className="btn ghost" onClick={downloadQr} disabled={!qrData}>QR 저장</button><a className="btn ghost" href={previewUrl(roomId)} target="_blank" rel="noopener">👀 학생 화면 체험 ↗</a></div>
-            <div className="room-settings"><label className="switch-row"><input type="checkbox" checked={selectedRoom.open !== false} onChange={toggleRoom} disabled={Boolean(busy)} /><span><b>새 학생 참여 허용</b><small>끄면 처음 오는 학생은 들어올 수 없고, 이미 참여한 학생은 계속 이어서 할 수 있어요.</small></span></label><div className="row wrap"><button type="button" className="btn small ghost" onClick={renameRoom}>반 이름 바꾸기</button><button type="button" className="btn small danger" onClick={deleteRoom}>반 삭제</button></div></div>
+            <div className="room-settings"><label className="switch-row"><input type="checkbox" checked={selectedRoom.open !== false} onChange={toggleRoom} disabled={Boolean(busy)} /><span><b>새 학생 참여 허용</b><small>끄면 처음 오는 학생은 들어올 수 없고, 이미 참여한 학생은 계속 이어서 할 수 있어요.</small></span></label><button type="button" className="text-button" onClick={() => setTab('manage')}>반 이름·삭제·열 단계·학생 관리 →</button></div>
           </div>
           <button type="button" className="qr-button" disabled={!qrData} onClick={() => setQrOpen(true)} aria-label="참여 QR 코드 크게 보기">{qrData ? <img className="qr-code" src={qrData} width="200" height="200" alt={`${selectedRoom.name} 참여 QR 코드`} /> : <span className="small muted">QR 준비 중…</span>}<span className="small muted">눌러서 확대</span></button>
         </section>) : <section className="card empty-state"><h2>먼저 반을 만들어 주세요.</h2></section>)}
       {tab === 'class' && selectedRoom && !selectedRoom.isDemo && <section className="card flow-card"><h3>학생 활동 흐름 (8단계)</h3><ol className="flow-list">{STAGES.map((label, index) => <li key={label}><span>{index + 1}</span>{label}</li>)}</ol><p className="small muted">문법 2개 이상 선택 → 문법마다 개념 카드 → 객관식 10문항 80점 → 영어 2절에 고른 문법을 넣고 문법 점검 통과 → 스타일·제목 → Suno로 노래 완성. 학생은 단계마다 📸 참여 이미지를 저장해 패들렛에 올릴 수 있어요.</p></section>}
+
+      {tab === 'manage' && (selectedRoom ? (selectedRoom.isDemo ? <section className="card stack"><h2>예시 반</h2><p className="muted">예시 반은 관리할 학생이 없어요. 실제 반을 골라 주세요.</p><div><button type="button" className="btn small danger" onClick={deleteRoom}>예시 반 삭제</button></div></section>
+        : <ManagePanel room={selectedRoom} students={students} busy={busy} act={act} api={api} notify={notify} onChanged={async () => { await loadRooms(); await refreshRoom(); }} onDeleted={async () => { setRoomId(''); setBoard(null); await loadRooms(); }} onDetail={setDetailId} />) : <section className="card empty-state"><h2>먼저 반을 만들어 주세요.</h2></section>)}
 
       {tab === 'ai' && <section className="card stack ai-card">
         <div className="section-heading"><div><h2>AI 연결 설정</h2><p className="muted small">주제 대화·문법 추천·문법 점검·가사 다듬기에 쓸 AI를 고르세요. 키는 서버에 암호화해 보관하고 학생에게는 보이지 않아요. 저장하면 모든 반에 바로 적용돼요.</p></div>{teacher.hasApiKey && <span className="badge success">연결됨 · {aiLabel}</span>}</div>
@@ -437,7 +438,7 @@ export default function Teacher({ notify = () => {} }) {
       {detail?.error && <DiagnosticError error={detail.error} />}
       {!detail && <p className="notice" role="status">기록을 읽고 있어요.</p>}
       {detailStudent && <>
-        <div className="row wrap"><span className={`status-pill ${STATUS[detail.status].tone}`}>{STATUS[detail.status].label}</span><span className="badge">{detailStudent.stage + 1}. {STAGES[detailStudent.stage]}</span><span className="badge">이탈 {detail.presence?.away || 0}회 · {span(detail.presence?.awayMs || 0)}</span></div>
+        <div className="row wrap"><span className={`status-pill ${STATUS[detail.status].tone}`}>{STATUS[detail.status].label}</span><span className="badge">{detailStudent.stage + 1}. {STAGES[detailStudent.stage]}</span><span className="badge">이탈 {detail.presence?.away || 0}회 · {span(detail.presence?.awayMs || 0)}</span>{detailStudent.helpMode && <span className="badge">도움 {{ high: '🌱 많이', mid: '🌿 보통', low: '🌳 조금' }[detailStudent.helpMode]}</span>}{Number.isInteger(detailStudent.stageUnlock) && <span className="badge">개별 {detailStudent.stageUnlock + 1}단계까지 열림</span>}</div>
         <div className="detail-actions" data-no-export>{!detailCheck.passed && detailStudent.stage >= STAGE.ENGLISH && <button type="button" className="btn small" onClick={() => studentAction('approveGrammar', '학생의 영어 가사를 직접 확인했나요? 문법 점검을 통과 처리합니다.')} disabled={Boolean(busy)}>문법 점검 통과 처리</button>}<button type="button" className="btn small danger" onClick={() => studentAction('removeStudent', `${detailStudent.name} 학생의 기록을 삭제할까요? 되돌릴 수 없어요.`)} disabled={Boolean(busy)}>기록 삭제</button></div>
         <div><h3>주제와 분위기</h3><p className="preserve-lines">{detailStudent.theme || '작성한 내용이 없어요.'}</p></div>
         <div><h3>문법 학습</h3>{(detailStudent.selectedGrammar || []).length ? <table className="data-table compact"><thead><tr><th>문법</th><th>개념 카드</th><th>이해 퀴즈</th></tr></thead><tbody>{detailStudent.selectedGrammar.map(id => { const quiz = detailStudent.quizResults?.[id]; return <tr key={id}><td>{grammarNames[id] || id}</td><td>{(detailStudent.conceptSeen || []).includes(id) ? '완료' : '—'}</td><td>{quiz ? `${quiz.score}점 · ${quiz.passed ? '통과' : '재도전'} · ${quiz.attempts}회` : '응시 전'}</td></tr>; })}</tbody></table> : <p className="muted">선택한 문법이 없어요.</p>}</div>

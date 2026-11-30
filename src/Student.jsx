@@ -3,13 +3,13 @@ import { api, isPreviewMode, studentToken } from './api.js';
 import { getTeacherSession, remoteApi } from './session.js';
 import { copyText } from './exports.js';
 import { usePresence } from './presence.js';
-import { STAGES, STAGE, MIN_GRAMMAR, MAX_GRAMMAR, CHAT_MIN_TURNS, CHAT_TURN_BLOCK, CHAT_MAX_TURNS, chatLimitOf, chatTurnsOf } from '../shared/stages.js';
+import { STAGES, STAGE, LAST_STAGE, MIN_GRAMMAR, MAX_GRAMMAR, CHAT_MIN_TURNS, CHAT_TURN_BLOCK, CHAT_MAX_TURNS, chatLimitOf, chatTurnsOf, stageLimitOf } from '../shared/stages.js';
 import { QUIZ_PASS } from '../shared/grading.js';
-import { grammarCheckState, normalizeLyrics } from '../shared/grammar-check.js';
+import { grammarCheckState, normalizeLyrics, lyricsHash } from '../shared/grammar-check.js';
 import { buildSong, songLines, estimateSeconds, formatDuration } from '../shared/song.js';
 import { ProgressImageDialog } from './ProgressImage.jsx';
 import { tidy, lyricLines, useWide, ErrorMessage, LengthMeter, StylePicker, Stepper, StepGuide, QuizForm, UnitTabs, useSelectedUnits } from './StudentParts.jsx';
-import { ConceptDeck, TopicPicker, TOPIC_QUESTIONS, CoachPanel, SunoLaunch, ReturnNotice, ChatModePicker, CHAT_MODE_OPTIONS, PolishCards, SunoMobileGuide, RhymeView, RhymeLegend, SongPlan } from './LearningParts.jsx';
+import { ConceptDeck, TopicPicker, TOPIC_QUESTIONS, CoachPanel, SunoLaunch, ReturnNotice, ChatModePicker, CHAT_MODE_OPTIONS, PolishCards, SunoMobileGuide, RhymeView, RhymeLegend, SongPlan, HelpModePicker, ScaffoldPanel } from './LearningParts.jsx';
 
 const timeLabel = value => value ? new Date(value).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '';
 const songText = student => buildSong(student);
@@ -210,6 +210,22 @@ export default function Student({ notify = () => {} }) {
   const conceptsDone = selected.length > 0 && selected.every(item => (student?.conceptSeen || []).includes(item.id));
   const quizzesDone = selected.length > 0 && selected.every(item => student?.quizResults?.[item.id]?.passed);
   const hasAi = Boolean(room?.hasAi);
+  const stageLimit = preview ? LAST_STAGE : stageLimitOf(room, student);
+  const waitingForTeacher = Boolean(student) && !preview && student.stage >= stageLimit && student.stage < LAST_STAGE;
+  useEffect(() => {
+    if (!waitingForTeacher) return undefined;
+    const timer = setInterval(async () => {
+      try {
+        const data = await api('studentMe');
+        if (!aliveRef.current) return;
+        if (data.room) setRoom(data.room);
+        const fresh = { stageUnlock: data.student?.stageUnlock, helpMode: data.student?.helpMode };
+        studentRef.current = { ...studentRef.current, ...fresh };
+        setStudent(previous => previous && ({ ...previous, ...fresh }));
+      } catch { /* try again on the next tick */ }
+    }, 20000);
+    return () => clearInterval(timer);
+  }, [waitingForTeacher]);
   const checkState = grammarCheckState(student || {});
 
   async function run(label, callback) {
@@ -239,7 +255,12 @@ export default function Student({ notify = () => {} }) {
 
   async function advance(next) {
     await run('advance', async () => {
-      const result = await save({ stage: next });
+      let result;
+      try { result = await save({ stage: next }); }
+      catch (caught) {
+        if (caught.code === 'STAGE_LOCKED') { try { const data = await api('studentMe'); if (data.room) setRoom(data.room); } catch { /* ignore */ } }
+        throw caught;
+      }
       if (result) {
         goTo(result.student.stage);
         let hinted = false;
@@ -261,6 +282,7 @@ export default function Student({ notify = () => {} }) {
       }
       else if (mode === 'polish') setPolish({ versions: data.versions || [], original: data.original || '', applied: null, before: null });
       else if (mode === 'chorus') setChorusIdeas(data.options || []);
+      else if (mode === 'scaffold') { if (data.student) installStudent(data.student); notify('빈칸에 알맞은 말을 골라 보세요.', 'success'); }
       else setAiResult(previous => ({ ...previous, [mode]: data.text }));
       return data;
     });
@@ -411,6 +433,12 @@ export default function Student({ notify = () => {} }) {
     });
     return Boolean(data);
   }
+  function applyScaffold(text) {
+    if (tidy(student.englishLyrics) && tidy(student.englishLyrics) !== tidy(text) && !window.confirm('지금 쓴 영어 가사를 빈칸 채운 가사로 바꿀까요?')) return;
+    edit({ englishLyrics: text });
+    notify('영어 2절에 넣었어요. 이제 ‘문법 점검받기’를 눌러요.', 'success');
+    setTimeout(() => document.querySelector('.coach')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+  }
   function replaceEnglishLine(oldLine, newLine) {
     const rows = String(student.englishLyrics || '').split('\n');
     const at = rows.findIndex(row => normalizeLyrics(row) === normalizeLyrics(oldLine));
@@ -465,7 +493,10 @@ export default function Student({ notify = () => {} }) {
     [STAGE.ENGLISH]: !enReady(student.englishLyrics) ? '4줄 이상 써요.' : !checkState.passed && CHECK_HINT[checkState.status],
     [STAGE.POLISH]: !tidy(student.songTitle) ? '제목을 붙여요.' : !tidy(student.finalLyrics) && '‘최종 가사 만들기’를 눌러요.',
   }[view];
-  const stepFooter = (next, label) => <div className="step-footer">
+  const stepFooter = (next, label) => next > stageLimit && next > student.stage ? <div className="step-footer">
+    {view > 0 ? <button type="button" className="btn ghost" onClick={() => goTo(view - 1)} disabled={!!busy}>← 이전</button> : <span />}
+    <div className="step-next"><small className="next-hint">오늘은 여기까지! 선생님이 다음 단계를 열어 줄 거예요.</small><button type="button" className="btn primary" disabled>🔒 {next + 1}단계 잠김</button></div>
+  </div> : <div className="step-footer">
     {view > 0 ? <button type="button" className="btn ghost" onClick={() => goTo(view - 1)} disabled={!!busy}>← 이전</button> : <span />}
     <div className="step-next">{nextBlock && <small className="next-hint">{nextBlock}</small>}<button type="button" className="btn primary" disabled={!!busy || (!!nextBlock && !preview)} onClick={() => (next <= student.stage ? goTo(next) : advance(next))}>{busy === 'advance' ? '저장 중…' : label}</button></div>
   </div>;
@@ -503,7 +534,7 @@ export default function Student({ notify = () => {} }) {
     </header>
     {presence.idle && <div className="idle-banner" role="alert"><span aria-hidden="true">⏸️</span><p><b>잠깐 멈췄나요?</b> 계속 멈춰 있으면 선생님 화면에 ‘이탈’로 보여요.</p><button type="button" className="btn small primary" onClick={() => presence.touch()}>계속할게요</button></div>}
 
-    <Stepper stage={student.stage} view={view} busy={busy} free={preview} onSelect={goTo} />
+    <Stepper stage={student.stage} view={view} busy={busy} free={preview} limit={stageLimit} onSelect={goTo} />
     <ErrorMessage error={error} />
     {conflicted && <section className="card recovery-card"><h2>지금 기기의 내용을 먼저 보관하세요.</h2><p>{conflictMessage}</p><label className="field">저장하지 못한 내용<textarea rows="8" readOnly value={draftText(student)} /></label><div className="row wrap"><button className="btn" onClick={() => copy(draftText(student))}>내용 모두 복사</button><button className="btn primary" disabled={!!busy} onClick={reloadLatest}>최신 기록 불러오기</button></div></section>}
 
@@ -591,6 +622,8 @@ export default function Student({ notify = () => {} }) {
 
         {view === STAGE.ENGLISH && <div className="stack">
           <p className="section-lead">2절은 영어로 4~8줄. 고른 문법 {selected.length}개를 모두 넣어요.</p>
+          {hasAi && <HelpModePicker value={student.helpMode || ''} disabled={!!busy} onChange={helpMode => edit({ helpMode })} />}
+          {hasAi && student.helpMode === 'high' && <ScaffoldPanel scaffold={student.scaffold} stale={Boolean(student.scaffold) && student.scaffold.hash !== lyricsHash(`${student.koreanLyrics}|${(student.selectedGrammar || []).join(',')}`)} busy={busy === 'scaffold'} onCreate={() => ai('scaffold')} onUse={applyScaffold} />}
           <div className="grammar-hints">{selected.map(item => <div className="grammar-hint" key={item.id}><strong>{item.title}</strong><code>{item.form}</code>{item.lyricExample && <small lang="en">예: {item.lyricExample.en}</small>}</div>)}</div>
           <div className="lyric-pair"><div className="lyric-reference"><span className="eyebrow">VERSE 1 · 한국어</span><p className="pre-wrap">{student.koreanLyrics}</p></div><label className="field">VERSE 2 · 영어 가사<textarea className="lyric-editor" rows="10" lang="en" spellCheck value={student.englishLyrics || ''} maxLength={2000} onChange={event => edit({ englishLyrics: event.target.value })} placeholder={'한 줄에 문법 하나씩 넣어 봐요.'} /></label></div>
           <LengthMeter text={student.englishLyrics} language="en" />

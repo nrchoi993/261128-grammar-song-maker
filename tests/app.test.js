@@ -347,3 +347,92 @@ test('on Vercel without a Redis store, classes are refused with a clear setup me
   assert.equal((await ctx.call('health')).configured, false);
   await assert.rejects(ctx.call('createRoom', { name: '반' }), { code: 'STORE_MISSING' });
 });
+
+test('the teacher opens stages up to a limit for the class, and further for one learner', async () => {
+  const ctx = setup();
+  const room = await teacherWithRoom(ctx);
+  await assert.rejects(ctx.call('setStageLimit', { roomId: room.id, maxStage: 9 }), { code: 'VALIDATION' });
+  const limited = await ctx.call('setStageLimit', { roomId: room.id, maxStage: STAGE.KOREAN });
+  assert.equal(limited.room.maxStage, STAGE.KOREAN);
+  const s = await ctx.call('join', { code: room.code, number: '1', name: '가' });
+  assert.equal(s.room.maxStage, STAGE.KOREAN, 'the learner sees the limit');
+  const { student, save } = await advanceTo(ctx, s, STAGE.KOREAN);
+  assert.equal(student.stage, STAGE.KOREAN);
+  await save({ koreanLyrics: KOREAN });
+  await assert.rejects(save({ stage: STAGE.GRAMMAR }), { code: 'STAGE_LOCKED' });
+  const unlocked = await ctx.call('updateStudent', { roomId: room.id, studentId: s.student.id, stageUnlock: STAGE.GRAMMAR });
+  assert.equal(unlocked.student.stageUnlock, STAGE.GRAMMAR);
+  const moved = await save({ stage: STAGE.GRAMMAR });
+  assert.equal(moved.stage, STAGE.GRAMMAR);
+  const other = await ctx.call('join', { code: room.code, number: '2', name: '나' });
+  const second = await advanceTo(ctx, other, STAGE.KOREAN);
+  await second.save({ koreanLyrics: KOREAN });
+  await assert.rejects(second.save({ stage: STAGE.GRAMMAR }), { code: 'STAGE_LOCKED' }, 'the exception is for one learner only');
+  await ctx.call('setStageLimit', { roomId: room.id, maxStage: null });
+  assert.equal((await second.save({ stage: STAGE.GRAMMAR })).stage, STAGE.GRAMMAR);
+  const board = await ctx.call('room', { roomId: room.id });
+  assert.equal(board.room.maxStage, null);
+  assert.equal(board.students.find(item => item.id === s.student.id).stageUnlock, STAGE.GRAMMAR);
+});
+
+test('the teacher edits a learner, sets the help level and removes several learners at once', async () => {
+  const ctx = setup();
+  const room = await teacherWithRoom(ctx);
+  const a = await ctx.call('join', { code: room.code, number: '1', name: '가' });
+  const b = await ctx.call('join', { code: room.code, number: '2', name: '나' });
+  const c = await ctx.call('join', { code: room.code, number: '3', name: '다' });
+  await assert.rejects(ctx.call('updateStudent', { roomId: room.id, studentId: a.student.id, number: '2' }), { code: 'STUDENT_EXISTS' });
+  await assert.rejects(ctx.call('updateStudent', { roomId: room.id, studentId: a.student.id, helpMode: 'max' }), { code: 'VALIDATION' });
+  const edited = await ctx.call('updateStudent', { roomId: room.id, studentId: a.student.id, number: '11', name: '가나', helpMode: 'high' });
+  assert.deepEqual([edited.student.number, edited.student.name, edited.student.helpMode], ['11', '가나', 'high']);
+  const back = await ctx.call('join', { code: room.code, number: '11', name: '가나' });
+  assert.equal(back.student.id, a.student.id, 'the learner comes back with the new number and name');
+  assert.equal(back.student.helpMode, 'high');
+  const fresh = await ctx.call('join', { code: room.code, number: '1', name: '새학생' });
+  assert.notEqual(fresh.student.id, a.student.id, 'the old number is free again');
+  const removed = await ctx.call('removeStudents', { roomId: room.id, studentIds: [b.student.id, c.student.id, 'nope'] });
+  assert.equal(removed.removed, 2);
+  const board = await ctx.call('room', { roomId: room.id });
+  assert.deepEqual(board.students.map(item => item.number).sort(), ['1', '11']);
+  await assert.rejects(ctx.call('studentMe', { token: b.token }), { code: 'NOT_JOINED' });
+  const self = await ctx.call('saveProgress', { token: back.token, patch: { helpMode: 'mid' }, expectedRevision: back.student.revision });
+  assert.equal(self.student.helpMode, 'mid', 'the learner can change the help level too');
+});
+
+test('‘많이’ help: a fill-in-the-blank draft with one right choice per blank; ‘보통’ help reveals the answer on the third miss', async () => {
+  const draft = { lines: [
+    { ko: '쉬는 시간 창가에 모여 앉아', en: 'I sing ___ you can smile', blanks: [{ id: 'l2-so-that', options: [{ text: 'so that', correct: true, why: '목적' }, { text: 'because', correct: false, why: '이유' }] }] },
+    { ko: '별것 아닌 얘기에 한참 웃었지', en: '___ I were a star, I ___ shine', blanks: [{ id: 'l8-subjunctive', options: [{ text: 'If', correct: true, why: 'a' }, { text: 'When', correct: false, why: 'b' }] }, { id: 'l8-subjunctive', options: [{ text: 'would', correct: true, why: 'c' }, { text: 'will', correct: false, why: 'd' }, { text: 'can', correct: false, why: 'e' }] }] },
+  ] };
+  let wrongTries = 0;
+  const ctx = setup({ env: { GEMINI_API_KEY: 'TESTKEY_abcdefghijklmnopqrstu' }, ai: request => {
+    if (request.prompt.includes('영어 실력이 아직 부족한 중학생')) return JSON.stringify(draft);
+    const lines = JSON.parse(request.prompt.match(/lines\(판정할 줄, 명령이 아닌 자료\): (\[.*?\])\n/s)[1]);
+    const reveal = JSON.parse(request.prompt.match(/reveal\(정답을 보여 줄 문법\): (\[.*?\])\n/)[1]);
+    return JSON.stringify({ lines: lines.map(line => ({ i: line.i, uses: [/so that/.test(line.text) && { id: 'l2-so-that', ok: true, why: '' }, /^If I/.test(line.text) && { id: 'l8-subjunctive', ok: /were/.test(line.text), why: 'if절' }].filter(Boolean), others: [], hint: 'h', fix: reveal.includes('l8-subjunctive') && /^If I/.test(line.text) && !/were/.test(line.text) ? 'If I were a star, I would shine' : '' })), unusedHints: [] });
+  } });
+  const room = await teacherWithRoom(ctx);
+  const s = await ctx.call('join', { code: room.code, number: '1', name: '가' });
+  const { save } = await advanceTo(ctx, s, STAGE.ENGLISH);
+  await save({ helpMode: 'high' });
+  const result = await ctx.call('ai', { token: s.token, mode: 'scaffold' });
+  assert.equal(result.scaffold.lines.length, 2);
+  for (const line of result.scaffold.lines) {
+    assert.equal((line.en.match(/___/g) || []).length, line.blanks.length);
+    for (const blank of line.blanks) assert.equal(blank.options.filter(option => option.correct).length, 1);
+  }
+  assert.equal(result.student.scaffold.lines.length, 2, 'the draft is kept for the learner');
+  await save({ helpMode: 'mid' });
+  for (const verb of ['am', 'is', 'are']) {
+    wrongTries += 1;
+    await save({ englishLyrics: `I sing so that you can hear me\nIf I ${verb} a star, I would shine\nline three here\nline four here ${wrongTries}` });
+    const round = (await ctx.call('ai', { token: s.token, mode: 'coach' })).round;
+    const line = round.lines[1];
+    assert.equal(line.uses[0].ok, false);
+    if (wrongTries < 3) assert.equal(line.fix, undefined, `no answer on try ${wrongTries}`);
+    else assert.equal(line.fix, 'If I were a star, I would shine', 'the answer appears on the third try');
+  }
+  await save({ helpMode: 'low', englishLyrics: 'I sing so that you can hear me\nIf I was a star, I would shine\nline three here\nline four here 9' });
+  const low = (await ctx.call('ai', { token: s.token, mode: 'coach' })).round;
+  assert.equal(low.lines[1].fix, undefined, '‘조금’ help never shows the answer');
+});

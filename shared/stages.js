@@ -17,3 +17,12 @@ export const CHAT_TURN_BLOCK = 8;
 export const CHAT_MAX_TURNS = 40;
 export const chatLimitOf = student => Math.min(CHAT_MAX_TURNS, Math.max(CHAT_TURN_BLOCK, Number(student?.chatLimit) || CHAT_TURN_BLOCK));
 export const chatTurnsOf = student => Number.isInteger(student?.chatTurns) ? student.chatTurns : (student?.chat || []).filter(message => message.role === 'user').length;
+
+/** 영어 작사 도움 단계: high 많이 · mid 보통 · low 조금 */
+export const HELP_MODES = ['high', 'mid', 'low'];
+/** The last stage (index) this learner may open: the room setting, raised for one learner by the teacher. */
+export function stageLimitOf(room, student) {
+  const roomMax = Number.isInteger(room?.maxStage) ? room.maxStage : LAST_STAGE;
+  const own = Number.isInteger(student?.stageUnlock) ? student.stageUnlock : -1;
+  return Math.min(LAST_STAGE, Math.max(roomMax, own));
+}
