@@ -94,6 +94,7 @@ export default function Student({ notify = () => {} }) {
   const [polish, setPolish] = useState(null);
   const [chorusIdeas, setChorusIdeas] = useState(null);
   const [returnInfo, setReturnInfo] = useState(null);
+  const finishedRef = useRef(false);
   const [aiTrouble, setAiTrouble] = useState(false);
   const [skipRec, setSkipRec] = useState(false);
   const [nudge, setNudge] = useState('');
@@ -112,7 +113,7 @@ export default function Student({ notify = () => {} }) {
   const presence = usePresence({
     enabled: Boolean(student),
     send: (state, options) => api('heartbeat', { state }, options),
-    onReturn: info => setReturnInfo(info),
+    onReturn: info => { if (!finishedRef.current) setReturnInfo(info); },
   });
   const presenceState = () => presence.stateRef.current === 'hidden' ? 'hidden' : 'active';
 
@@ -484,7 +485,7 @@ export default function Student({ notify = () => {} }) {
   const atLimit = hasAi && turns >= turnLimit;
   const blockStart = turnLimit - CHAT_TURN_BLOCK;
   const chatMode = CHAT_MODE_OPTIONS.find(mode => mode.id === student.chatMode) || CHAT_MODE_OPTIONS[1];
-  const nextBlock = {
+  const blocks = {
     [STAGE.THEME]: hasAi && !aiTrouble && turns < CHAT_MIN_TURNS ? `${CHAT_MIN_TURNS}번 이상 이야기해요 (${turns}/${CHAT_MIN_TURNS})` : !tidy(student.theme) && '주제를 적어 주세요.',
     [STAGE.KOREAN]: !koReady(student.koreanLyrics) && '4줄 이상, 40자 이상 써요.',
     [STAGE.GRAMMAR]: !grammarOpen ? '먼저 AI 추천을 받아요.' : (student.selectedGrammar || []).length < MIN_GRAMMAR && `${MIN_GRAMMAR}개 이상 골라요.`,
@@ -492,10 +493,14 @@ export default function Student({ notify = () => {} }) {
     [STAGE.QUIZ]: !quizzesDone && `모든 퀴즈 ${QUIZ_PASS}점 이상이면 열려요.`,
     [STAGE.ENGLISH]: !enReady(student.englishLyrics) ? '4줄 이상 써요.' : !checkState.passed && CHECK_HINT[checkState.status],
     [STAGE.POLISH]: !tidy(student.songTitle) ? '제목을 붙여요.' : !tidy(student.finalLyrics) && '‘최종 가사 만들기’를 눌러요.',
-  }[view];
+  };
+  const nextBlock = blocks[view];
+  // 교사가 연 단계까지 다 했으면 이탈 안내·알림을 띄우지 않아요.
+  const finishedToday = waitingForTeacher && (student.stage > stageLimit || !blocks[student.stage]);
+  finishedRef.current = finishedToday;
   const stepFooter = (next, label) => next > stageLimit && next > student.stage ? <div className="step-footer">
     {view > 0 ? <button type="button" className="btn ghost" onClick={() => goTo(view - 1)} disabled={!!busy}>← 이전</button> : <span />}
-    <div className="step-next"><small className="next-hint">오늘은 여기까지! 선생님이 다음 단계를 열어 줄 거예요.</small><button type="button" className="btn primary" disabled>🔒 {next + 1}단계 잠김</button></div>
+    <div className="step-next"><small className="next-hint">{nextBlock ? nextBlock : '🎉 오늘 활동 끝! 선생님이 다음 단계를 열어 줄 거예요.'}</small><button type="button" className="btn primary" disabled>🔒 {next + 1}단계 잠김</button></div>
   </div> : <div className="step-footer">
     {view > 0 ? <button type="button" className="btn ghost" onClick={() => goTo(view - 1)} disabled={!!busy}>← 이전</button> : <span />}
     <div className="step-next">{nextBlock && <small className="next-hint">{nextBlock}</small>}<button type="button" className="btn primary" disabled={!!busy || (!!nextBlock && !preview)} onClick={() => (next <= student.stage ? goTo(next) : advance(next))}>{busy === 'advance' ? '저장 중…' : label}</button></div>
@@ -532,7 +537,7 @@ export default function Student({ notify = () => {} }) {
         <button type="button" className="btn small ghost" onClick={logout} disabled={!!busy}>{preview ? '미리보기 종료' : '나가기'}</button>
       </div>
     </header>
-    {presence.idle && <div className="idle-banner" role="alert"><span aria-hidden="true">⏸️</span><p><b>잠깐 멈췄나요?</b> 계속 멈춰 있으면 선생님 화면에 ‘이탈’로 보여요.</p><button type="button" className="btn small primary" onClick={() => presence.touch()}>계속할게요</button></div>}
+    {presence.idle && !finishedToday && <div className="idle-banner" role="alert"><span aria-hidden="true">⏸️</span><p><b>잠깐 멈췄나요?</b> 계속 멈춰 있으면 선생님 화면에 ‘이탈’로 보여요.</p><button type="button" className="btn small primary" onClick={() => presence.touch()}>계속할게요</button></div>}
 
     <Stepper stage={student.stage} view={view} busy={busy} free={preview} limit={stageLimit} onSelect={goTo} />
     <ErrorMessage error={error} />

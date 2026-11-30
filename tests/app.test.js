@@ -436,3 +436,28 @@ test('‘많이’ help: a fill-in-the-blank draft with one right choice per bla
   const low = (await ctx.call('ai', { token: s.token, mode: 'coach' })).round;
   assert.equal(low.lines[1].fix, undefined, '‘조금’ help never shows the answer');
 });
+
+test('the board shows done (no away alert) once a learner finished the stages the teacher opened', async () => {
+  const ctx = setup();
+  const room = await teacherWithRoom(ctx);
+  await ctx.call('setStageLimit', { roomId: room.id, maxStage: STAGE.KOREAN });
+  const s = await ctx.call('join', { code: room.code, number: '1', name: '가' });
+  const { save } = await advanceTo(ctx, s, STAGE.KOREAN);
+  await save({ koreanLyrics: '아직 한 줄' });
+  await ctx.call('heartbeat', { token: s.token, state: 'hidden' });
+  ctx.tick(PRESENCE.HIDDEN_AWAY_MS + 5000);
+  await ctx.call('heartbeat', { token: s.token, state: 'hidden' });
+  let board = await ctx.call('room', { roomId: room.id });
+  assert.equal(board.students[0].status, 'away', 'still writing step 2 → away is reported');
+  await save({ koreanLyrics: KOREAN });
+  await ctx.call('heartbeat', { token: s.token, state: 'hidden' });
+  board = await ctx.call('room', { roomId: room.id });
+  assert.equal(board.students[0].status, 'done', 'step 2 finished → done, no alert');
+  ctx.tick(PRESENCE.HIDDEN_AWAY_MS + 5000);
+  await ctx.call('heartbeat', { token: s.token, state: 'hidden' });
+  board = await ctx.call('room', { roomId: room.id });
+  assert.equal(board.students[0].status, 'done', 'still done while hidden');
+  await ctx.call('setStageLimit', { roomId: room.id, maxStage: null });
+  board = await ctx.call('room', { roomId: room.id });
+  assert.equal(board.students[0].status, 'away', 'once more stages open, the usual rules apply again');
+});

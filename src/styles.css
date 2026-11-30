@@ -547,7 +547,14 @@ input, textarea, select { scroll-margin: calc(var(--header-h) + 16px) 0 24px; }
 .pc-body { background: #fff; border: 1px solid #e4daf3; border-radius: 18px; padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; }
 .pc-body h3 { margin: 0; font-size: 20px; color: #56349e; }
 .pc-quote { font-size: 18px; line-height: 1.7; padding: 14px 18px; background: #faf7ff; border-left: 5px solid #b49bdc; border-radius: 0 12px 12px 0; }
-.pc-lyrics { white-space: pre-wrap; font-size: 17px; line-height: 1.85 !important; padding: 14px 18px; background: #faf7ff; border-radius: 12px; overflow-wrap: anywhere; }
+.pc-lyrics { font-size: 17px; line-height: 1.75 !important; padding: 14px 18px; background: #faf7ff; border-radius: 12px; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 10px; }
+.pc-lyrics.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; font-size: 15px; }
+.pc-lyrics.two > div { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pc-lyrics.dense { font-size: 13.5px; }
+.pc-sec { display: flex; flex-direction: column; }
+.pc-line { display: block; }
+.pc-tagline { font-size: .82em; color: #7350c6; font-weight: 800; }
+.pc-tagline span { color: #a08cc4; font-weight: 600; }
 .pc-note { font-size: 14px; color: #776d86; overflow-wrap: anywhere; }
 .pc-empty { color: #a397ae; font-size: 16px; }
 .pc-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }

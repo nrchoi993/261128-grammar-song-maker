@@ -44,3 +44,23 @@ export function estimateSeconds(lyrics) {
   return Math.round(lines * 5 + tags.length * 2 + instrumental * 10);
 }
 export const formatDuration = seconds => `${Math.floor(seconds / 60)}분 ${String(seconds % 60).padStart(2, '0')}초`;
+
+/** Split lyrics into [Tag] sections; a section repeated word for word (e.g. the chorus) is shown once, then as ‘반복’. */
+export function lyricSections(text) {
+  const sections = [];
+  let current = { tag: '', lines: [] };
+  for (const raw of String(text || '').replace(/\r/g, '').split('\n')) {
+    const line = raw.trim();
+    const tag = line.match(/^\[([^\]]+)\]$/);
+    if (tag) { if (current.tag || current.lines.length) sections.push(current); current = { tag: tag[1], lines: [] }; }
+    else if (line) current.lines.push(line);
+  }
+  if (current.tag || current.lines.length) sections.push(current);
+  const seen = new Set();
+  return sections.map(section => {
+    const key = `${section.tag}|${section.lines.join('\n')}`;
+    const repeat = section.lines.length > 0 && seen.has(key);
+    seen.add(key);
+    return { ...section, repeat };
+  });
+}

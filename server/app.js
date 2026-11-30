@@ -105,6 +105,14 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
     if (withRoom && !room) throw new AppError('NOT_JOINED', '반이 삭제되었어요. 선생님께 새 참여 코드를 받아 주세요.', 401);
     return { preview: false, free: false, key: K.stu(sid), rid, sid, room, student, settings: withSettings ? S.parse(results[withRoom ? 3 : 2]) : null, presence: S.parse(results[1]) };
   }
+  /** Finished everything the teacher opened (only when some stages are still closed). */
+  const finishedFor = (room, student) => {
+    const limit = stageLimitOf(room, student);
+    if (limit >= LAST_STAGE) return false;
+    // Board summaries carry `ready`; full records (detail, export) are checked directly. Old summaries without it count as not finished.
+    const ready = Number.isInteger(student.ready) ? student.ready : 'theme' in student ? permittedStage(student) : -1;
+    return (student.stage ?? 0) >= limit && ready > limit;
+  };
   const stateOf = value => ['active', 'hidden', 'idle'].includes(value) ? value : 'active';
 
   /** Save the learner record, refresh the board summary when it changed, and keep presence fresh. */
@@ -406,7 +414,7 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
     const sorted = Object.values(summaries).filter(Boolean).sort((a, b) => String(a.number).localeCompare(String(b.number), 'ko', { numeric: true }));
     const students = sorted.map((summary, index) => {
       const presence = room.isDemo ? demoPresence(index + 1, t) : presences[summary.id] || null;
-      const status = presenceStatus(summary, presence, t);
+      const status = presenceStatus(summary, presence, t, { finished: finishedFor(room, summary) });
       return { ...summary, presence, status: status.status, reason: status.reason, statusSince: status.since, awayCount: presence?.away || 0, awayMs: presence?.awayMs || 0 };
     });
     const names = Object.fromEntries(students.map(item => [item.id, { number: item.number, name: item.name }]));
@@ -551,7 +559,7 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
       const sorted = records.sort((a, b) => String(a.number).localeCompare(String(b.number), 'ko', { numeric: true }));
       return { room: roomView(room, null), students: sorted.map((student, index) => {
         const presence = room.isDemo ? demoPresence(index + 1, t) : presences[student.id] || null;
-        return { ...publicStudent(student), presence, status: presenceStatus(student, presence, t).status };
+        return { ...publicStudent(student), presence, status: presenceStatus(student, presence, t, { finished: finishedFor(room, student) }).status };
       }), serverTime: t };
     }
     if (action === 'clearEvents') { await S.one(['DEL', K.ev(room.id)]); return { cleared: true }; }
@@ -562,7 +570,7 @@ export function createApp({ env = process.env, store, now = () => Date.now(), ge
     if (action === 'studentDetail') {
       const sorted = Object.values(await S.hgetallJSON(K.sum(room.id))).filter(Boolean).sort((a, b) => String(a.number).localeCompare(String(b.number), 'ko', { numeric: true }));
       const presence = room.isDemo ? demoPresence(sorted.findIndex(item => item.id === student.id) + 1, t) : S.parse(rawPresence);
-      const status = presenceStatus(student, presence, t);
+      const status = presenceStatus(student, presence, t, { finished: finishedFor(room, student) });
       const events = (Array.isArray(rawEvents) ? rawEvents : []).map(S.parse).filter(event => event?.sid === student.id).slice(0, 20);
       return { student: publicStudent(student), presence, status: status.status, reason: status.reason, events, serverTime: t };
     }

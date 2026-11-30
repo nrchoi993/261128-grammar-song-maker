@@ -23,8 +23,12 @@ export const STATUS = Object.freeze({
 export const REASON = Object.freeze({ hidden: '다른 창·앱으로 이동', idle: '입력 없음', lost: '연결 끊김', left: '나가기', back: '돌아옴', join: '입장' });
 
 /** @returns {{status:keyof STATUS, reason:string, since:number}} */
-export function presenceStatus(student, presence, now = Date.now()) {
-  const done = (student?.stage ?? 0) >= STAGE.SUBMIT;
+/**
+ * Board status. `finished` marks a learner who has done everything the teacher opened for this lesson
+ * (e.g. all of step 2 when only steps 1–2 are open): shown as done, never as away.
+ */
+export function presenceStatus(student, presence, now = Date.now(), { finished = false } = {}) {
+  const done = finished || (student?.stage ?? 0) >= STAGE.SUBMIT;
   if (!presence) return { status: done ? 'done' : 'offline', reason: '', since: 0 };
   const silent = now - (presence.at || 0);
   if (presence.state === 'left' || silent > PRESENCE.OFFLINE_MS) return { status: done ? 'done' : 'offline', reason: presence.state === 'left' ? 'left' : 'lost', since: presence.since || presence.at || 0 };

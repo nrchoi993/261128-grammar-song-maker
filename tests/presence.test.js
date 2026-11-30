@@ -67,3 +67,12 @@ test('rule check recognises every unit’s own lyric example and rejects unrelat
     assert.equal(none.used, false, `${unit.id} false positive`);
   }
 });
+
+test('a learner who finished every stage the teacher opened is shown as done, never as away', async () => {
+  const { presenceStatus, PRESENCE } = await import('../shared/presence.js');
+  const now = 10_000_000;
+  const hidden = { state: 'hidden', since: now - PRESENCE.HIDDEN_AWAY_MS - 1000, at: now - 1000 };
+  assert.equal(presenceStatus({ stage: 1 }, hidden, now).status, 'away');
+  assert.equal(presenceStatus({ stage: 1 }, hidden, now, { finished: true }).status, 'done');
+  assert.equal(presenceStatus({ stage: 1 }, { state: 'left', at: now }, now, { finished: true }).status, 'done');
+});

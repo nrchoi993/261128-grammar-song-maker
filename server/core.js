@@ -28,6 +28,7 @@ export function studentSummary(student) {
   out.grammarPassed = grammarCheckPassed(student);
   out.coachRounds = (student.coach || []).length;
   out.grammarMethod = student.grammarCheck?.method || '';
+  out.ready = permittedStage(student);
   return out;
 }
 /** Learner view of the record (the PIN hash never leaves the server). */

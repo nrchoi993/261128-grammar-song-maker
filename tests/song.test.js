@@ -43,3 +43,12 @@ test('chorus ideas keep 2~4 lines and drop broken options', () => {
   assert.equal(options[0].lines, '하나\n둘\n셋\n넷');
   assert.throws(() => validateChorus('{"options":[]}'), { code: 'AI_FORMAT' });
 });
+
+test('the image shows every lyric line; a chorus sung again is listed once and then marked as a repeat', async () => {
+  const { lyricSections } = await import('../shared/song.js');
+  const long = buildSong({ koreanLyrics: verse1, englishLyrics: verse2, chorus: 'We chase the stars tonight\nTogether we shine bright', bridge: '조금 늦어도 괜찮아\nWe will be alright', songParts: { intro: true } });
+  const sections = lyricSections(long);
+  assert.deepEqual(sections.map(s => `${s.tag}${s.repeat ? '*' : ''}`), ['Intro', 'Verse 1', 'Chorus', 'Verse 2', 'Chorus*', 'Bridge', 'Chorus*']);
+  const shown = sections.filter(s => !s.repeat).flatMap(s => s.lines);
+  for (const line of [...verse1.split('\n'), ...verse2.split('\n')]) assert.ok(shown.includes(line), line);
+});

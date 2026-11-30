@@ -4,11 +4,24 @@ import html2canvas from 'html2canvas';
 import { STAGES, STAGE } from '../shared/stages.js';
 import { grammarCheckState } from '../shared/grammar-check.js';
 import { downloadBlob } from './exports.js';
+import { lyricSections } from '../shared/song.js';
 
-const clipLines = (text, max = 14) => {
-  const lines = String(text || '').split(/\r?\n/);
-  return lines.length > max ? `${lines.slice(0, max).join('\n')}\n…` : lines.join('\n');
-};
+const shownLines = section => section.repeat ? 1 : section.lines.length + (section.tag ? 1 : 0);
+
+/** The whole lyrics, never cut off. Long lyrics flow into two balanced columns. */
+function Lyrics({ text, lang }) {
+  const sections = lyricSections(text);
+  const total = sections.reduce((sum, section) => sum + shownLines(section), 0);
+  const block = (section, index) => <div className="pc-sec" key={index}>
+    {section.tag && <b className="pc-tagline">[{section.tag}]{section.repeat && <span> ↻ 반복</span>}</b>}
+    {!section.repeat && section.lines.map((line, i) => <span className="pc-line" key={i}>{line}</span>)}
+  </div>;
+  if (total <= 18) return <div className="pc-lyrics" lang={lang}>{sections.map(block)}</div>;
+  let split = 0, acc = 0;
+  while (split < sections.length && acc + shownLines(sections[split]) <= total / 2 + 1) acc += shownLines(sections[split++]);
+  if (split === 0) split = 1;
+  return <div className={`pc-lyrics two ${total > 44 ? 'dense' : ''}`} lang={lang}><div>{sections.slice(0, split).map(block)}</div><div>{sections.slice(split).map((section, i) => block(section, split + i))}</div></div>;
+}
 const today = () => new Date().toLocaleString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const empty = text => <p className="pc-empty">{text}</p>;
 
@@ -24,7 +37,7 @@ function StepContent({ step, student, units }) {
   </>;
   if (step === STAGE.KOREAN) return <>
     <h3>1절 · 한국어 가사</h3>
-    {student.koreanLyrics ? <p className="pc-lyrics">{clipLines(student.koreanLyrics)}</p> : empty('한국어 가사를 쓰는 중이에요.')}
+    {student.koreanLyrics ? <Lyrics text={student.koreanLyrics} /> : empty('한국어 가사를 쓰는 중이에요.')}
   </>;
   if (step === STAGE.GRAMMAR) return <>
     <h3>영어 가사에 쓸 문법 {units.length}가지</h3>
@@ -40,19 +53,19 @@ function StepContent({ step, student, units }) {
   </>;
   if (step === STAGE.ENGLISH) return <>
     <h3>2절 · 영어 가사</h3>
-    {student.englishLyrics ? <p className="pc-lyrics" lang="en">{clipLines(student.englishLyrics)}</p> : empty('영어 가사를 쓰는 중이에요.')}
+    {student.englishLyrics ? <Lyrics text={student.englishLyrics} lang="en" /> : empty('영어 가사를 쓰는 중이에요.')}
     {units.length > 0 && <ul className="pc-list">{units.map(unit => { const target = lastRound?.targets?.find(item => item.id === unit.id); const ok = check.passed || target?.pass; return <li key={unit.id}><strong>{unit.title}</strong><span className={`pc-tag ${ok ? 'ok' : ''}`}>{ok ? '✓ 문법 점검 통과' : target ? '고치는 중' : '점검 전'}</span></li>; })}</ul>}
   </>;
   if (step === STAGE.POLISH) return <>
     <h3>{student.songTitle ? `♪ ${student.songTitle}` : '노래 다듬기'}</h3>
     {student.musicStyle && <p className="pc-note" lang="en">Styles · {student.musicStyle}</p>}
-    {student.finalLyrics ? <p className="pc-lyrics">{clipLines(student.finalLyrics, 16)}</p> : empty('최종 가사를 다듬는 중이에요.')}
+    {student.finalLyrics ? <Lyrics text={student.finalLyrics} /> : empty('최종 가사를 다듬는 중이에요.')}
   </>;
   return <>
     <h3>{student.songTitle ? `♪ ${student.songTitle}` : '나의 노래'}</h3>
     <ul className="pc-list">{units.map(unit => <li key={unit.id}><strong>{unit.title}</strong><span className={`pc-tag ${quiz(unit.id)?.passed ? 'ok' : ''}`}>퀴즈 {quiz(unit.id)?.score ?? '—'}점</span><span className={`pc-tag ${check.passed ? 'ok' : ''}`}>문법 점검 {check.passed ? '✓' : '—'}</span></li>)}</ul>
     {student.musicStyle && <p className="pc-note" lang="en">Styles · {student.musicStyle}</p>}
-    {student.finalLyrics ? <p className="pc-lyrics">{clipLines(student.finalLyrics, 12)}</p> : null}
+    {student.finalLyrics ? <Lyrics text={student.finalLyrics} /> : null}
     {student.sunoUrl && <p className="pc-note">🎧 {student.sunoUrl}</p>}
   </>;
 }
@@ -84,7 +97,9 @@ export function ProgressImageDialog({ student, room, units, initialStep, free, o
       try {
         await document.fonts?.ready;
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const canvas = await html2canvas(cardRef.current, { backgroundColor: '#ffffff', scale: 2, useCORS: true, logging: false });
+        const height = cardRef.current.getBoundingClientRect().height;
+        const scale = Math.max(1, Math.min(2, 7000 / Math.max(1, height)));
+        const canvas = await html2canvas(cardRef.current, { backgroundColor: '#ffffff', scale, useCORS: true, logging: false });
         const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
         if (!blob) throw new Error('이미지를 만들지 못했어요.');
         url = URL.createObjectURL(blob);
